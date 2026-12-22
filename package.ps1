@@ -31,7 +31,12 @@ try {
     $env:DOTNET_ROOT = Split-Path -Parent (Get-SonnyDotnet)
     $env:DOTNET_ROLL_FORWARD = 'Major'
     if ((& $wix --version) -notlike '4.0.6*') { throw 'Unexpected WiX build.' }
-    & $wix build packaging/SonnyWave.wxs -arch x64 -culture zh-CN -ext $ui -d "ProductVersion=$short" -d "Payload=$payload" -pdbtype none -intermediateFolder (Join-Path $sandbox 'wix') -o $installer
+    $setup = Join-Path $sandbox 'setup'
+    & (Join-Path $PSScriptRoot 'packaging\BuildSetup.ps1') -OutputDirectory $setup -ProbeSource (Join-Path $PSScriptRoot 'packaging\SetupChecks.cs')
+    & (Join-Path $setup 'SetupProbe.exe') (Join-Path $sandbox 'setup-checks')
+    if ($LASTEXITCODE) { throw 'Setup dialog or shortcut checks failed.' }
+    $actions = Join-Path $setup 'SonnySetup.CA.dll'
+    & $wix build packaging/SonnyWave.wxs -arch x64 -culture zh-CN -ext $ui -d "ProductVersion=$short" -d "Payload=$payload" -d "SetupActions=$actions" -pdbtype none -intermediateFolder (Join-Path $sandbox 'wix') -o $installer
     if ($LASTEXITCODE) { throw 'MSI build failed.' }
     # ICE91 describes a possible per-machine installation. This package deliberately
     # supports a single user. Keep the informational warning visible, check scope below.
@@ -46,6 +51,9 @@ try {
     $iconHash = Get-SonnyHash (Join-Path $PSScriptRoot 'assets\SonnyWave.ico')
     foreach ($resource in 'Binary\PlayerIcon','Icon\SonnyIcon') {
         if ((Get-SonnyHash (Join-Path $unpack $resource)) -ne $iconHash) { throw 'MSI icon mismatch.' }
+    }
+    if ((Get-SonnyHash (Join-Path $unpack 'Binary\SetupCode')) -ne (Get-SonnyHash $actions)) {
+        throw 'MSI setup code mismatch.'
     }
     Write-Output 'OK install dialog and Start menu icon resources'
     $env:DOTNET_ROLL_FORWARD = $oldRoll

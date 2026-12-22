@@ -25,6 +25,85 @@ internal sealed partial class Widget
 
     sealed partial class SettingsCenter
     {
+        internal PanelWindow BuildCacheWindow(Func<string?>? pick = null)
+        {
+            var store = w.storage;
+            var dialog = new PanelWindow(Win, F.Dark, "缓存目录", "\uE8B7", 375, w.test);
+            string selection = store.Choice.Selected;
+            string Standard() => store.Location.Standard;
+            string Display(string path) => LocalFolders.Same(path, Standard())
+                ? @"默认位置   %LOCALAPPDATA%\Sonny wave\Cache" : path;
+            var current = dialog.Label(Display(store.Location.Base), 13, false, true);
+            current.ToolTip = store.Location.Area;
+            var next = dialog.Label(Display(selection), 13);
+            var feedback = dialog.Label("", 12, false, true);
+            feedback.Margin = new Thickness(0, 6, 0, 0);
+            feedback.MinHeight = 28;
+            var save = dialog.Button("保存位置", null, true);
+            bool busy = false;
+            void Refresh()
+            {
+                next.Text = Display(selection);
+                next.ToolTip = selection;
+                bool changed = !LocalFolders.Same(selection,store.Choice.Selected);
+                Available(save,changed,"请选择不同的缓存目录");
+                feedback.Text = changed ? (LocalFolders.Same(selection,store.Location.Base) ?
+                    "将取消待生效的更改，继续使用当前目录。" : "下次启动时迁移。空间不足或文件占用时将保留原位置。") :
+                    store.Choice.Pending ? "已保存，退出并重新打开播放器后生效。" : store.LocationMessage;
+            }
+            var browse = dialog.Button("选择文件夹", () =>
+            {
+                if (busy) return;
+                string? chosen;
+                if (pick != null) chosen = pick();
+                else
+                {
+                    if (w.test) return;
+                    var picker = new Microsoft.Win32.OpenFolderDialog { Title = "选择缓存目录，程序将创建专用子目录" };
+                    if (Directory.Exists(selection)) picker.InitialDirectory = selection;
+                    chosen = picker.ShowDialog(dialog) == true ? picker.FolderName : null;
+                }
+                if (string.IsNullOrWhiteSpace(chosen)) return;
+                selection = Path.GetPathRoot(chosen) == chosen ? Path.Combine(chosen,"Sonny wave Cache") : chosen;
+                Refresh();
+            });
+            var reset = dialog.Button("恢复默认", () => { selection = Standard(); Refresh(); });
+            var cancel = dialog.Button("取消", dialog.Close);
+            dialog.Closing += (_, args) => args.Cancel = busy;
+            dialog.PreviewKeyDown += (_,e) =>
+            {
+                if (e.Key == System.Windows.Input.Key.Escape && !busy) { dialog.Close(); e.Handled = true; }
+            };
+            save.Bind(async () =>
+            {
+                if (busy || !save.IsEnabled) return;
+                busy = true;
+                var controls = new[] { browse,reset,save,cancel,dialog.CloseButton };
+                foreach (var item in controls) Available(item,false,"正在检查目录");
+                feedback.Text = "正在检查目录和写入权限…";
+                string? error = null;
+                try { await Task.Run(() => store.ChooseDirectory(selection)); }
+                catch (IOException ex) { error = ex.Message; }
+                catch { error = "该目录不可用，请选择其他本机可写目录。"; }
+                busy = false;
+                if (error != null)
+                {
+                    foreach (var item in controls) Available(item,true,"");
+                    feedback.Text = error;
+                    return;
+                }
+                dialog.Close();
+                if (alive && Current == SettingsPage.Storage)
+                    await Space(store.Choice.Pending ? "目录已保存。请从托盘退出并重新打开播放器，完成迁移。" : "已保留当前缓存位置。");
+            });
+            Refresh();
+            dialog.Page(dialog.Card(Column(dialog.Label("正在使用",14,true),current)),
+                dialog.Card(Column(Line(dialog.Label("下次启动",14,true),Group(reset,browse)),next)),
+                dialog.Label("请选择本机 NTFS 磁盘。封面、网页缓存和网站登录资料一起迁移。\n歌单、设置和音乐文件留在原处。",13,false,true),
+                feedback, Line(dialog.Label(""),Group(cancel,save)));
+            return dialog;
+        }
+
         async Task Space(string? feedback = null)
         {
             int revision = ++version;
@@ -64,9 +143,13 @@ internal sealed partial class Widget
             var website = Win.Label($"网页与脚本  {Size(report.Cache + report.Script)}    ·    封面  {Size(report.Artwork)}    ·    其他网站数据  {Size(report.Other)}", 12, false, true);
             website.Margin = new Thickness(0, 4, 0, 0);
             var note = Win.Label(feedback ?? (report.Partial ? "部分目录无法统计，清理量仅供参考。" :
+                w.storage.LocationMessage.Length > 0 ? w.storage.LocationMessage :
+                w.storage.Choice.Pending ? "缓存目录已更改，下次启动后生效。" :
                 "仅清理网页和封面缓存，保留歌单、歌曲、备份与登录。"), 12, false, true);
             note.MinHeight = 34; note.Margin = new Thickness(0, 4, 0, 0);
             var clear = Win.Button("清理缓存", null, true);
+            var folder = Win.Button("缓存目录", () => BuildCacheWindow().ShowDialog());
+            Available(folder,!w.cleaning && !w.settingsStore.ReadOnly, w.cleaning ? "正在清理缓存" : "数据只读，无法更改目录");
             var cancel = Win.Button("取消", () => _ = Space());
             cancel.Visibility = Visibility.Collapsed;
             var reload = Win.Button("重新统计", () => _ = Space());
@@ -80,7 +163,7 @@ internal sealed partial class Widget
                     note.Text = $"预计可清理磁盘 {Size(report.Clearable)}，并清空内存封面。当前歌曲继续播放。";
                     return;
                 }
-                foreach (var button in new[] { clear, reload, cancel }) Available(button, false, "正在清理缓存");
+                foreach (var button in new[] { clear, reload, cancel, folder }) Available(button, false, "正在清理缓存");
                 w.cleaning = true;
                 note.Text = "正在清理可重建的缓存…";
                 string result;
@@ -112,7 +195,7 @@ internal sealed partial class Widget
                 S.CacheThresholdMB = limits[i]; w.Save(); _ = Space("已保存网页缓存的自动清理阈值。");
             });
             var overview = Win.Card(Column(header, meter, data, website), 13);
-            var clean = Win.Card(Column(Line(Win.Label("预计可清理  " + Size(report.Clearable), 15, true), Group(cancel, clear)), note), 12);
+            var clean = Win.Card(Column(Line(Win.Label("预计可清理  " + Size(report.Clearable), 15, true), Group(folder, cancel, clear)), note), 12);
             var threshold = Line(Win.Label("网页自动清理", 14, true), cap);
             var policy = Win.Label("启动后每 30 分钟检查，网页播放时跳过。封面最多 100 MB，14 天过期。", 12, false, true);
             policy.Margin = new Thickness(0, 7, 0, 0);

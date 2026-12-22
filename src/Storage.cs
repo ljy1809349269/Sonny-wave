@@ -20,12 +20,35 @@ internal record StorageReport(long Library, long Preferences, long Profile, long
     public bool ShouldClean(int mb) => mb is 64 or 128 or 256 && Cache + Script >= mb * 1048576L;
 }
 
-internal sealed class AppStorage(string root)
+internal sealed class AppStorage
 {
     internal static readonly string Home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Sonny wave");
-    internal readonly CoverStore CoverFiles = new(root);
+    readonly string root;
+    internal readonly CoverStore CoverFiles;
+    internal readonly ProfileStorage Location;
+    internal readonly string LocationMessage;
+    internal ProfileStorage Choice { get; private set; }
+    internal AppStorage(string root)
+    {
+        this.root = root;
+        Location = CacheMigration.Open(root, Distribution.LocalUpdate.Root, out LocationMessage);
+        try { Choice = ProfileStorage.Read(root); } catch { Choice = Location; }
+        CoverFiles = new CoverStore(root, location: Location);
+    }
+    internal void ChooseDirectory(string path)
+    {
+        var active = ProfileStorage.Read(root);
+        if (active.Custom && !Location.Custom && LocalFolders.Same(path,Location.Standard))
+        {
+            // An unavailable custom volume must never be erased or written to.
+            Location.Save();
+            Choice = Location;
+            return;
+        }
+        Choice = active.Request(path, Distribution.LocalUpdate.Root);
+    }
     internal string Root => root;
-    internal string Web => Path.Combine(root, "Web");
+    internal string Web => Location.Web;
     internal const string QQProfile = "SonnyQQ";
     internal string QQProfilePath => Path.Combine(Web, "EBWebView", "WV2Profile_sonnyqq");
     internal string ProfilePath => Path.Combine(Web, "EBWebView", "WV2Profile_sonnymusic");
@@ -60,7 +83,8 @@ internal sealed class AppStorage(string root)
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { partial = true; }
         }
         if (Directory.Exists(root) && !Safe(root)) return new(0, 0, 0, 0, 0, true);
-        if (Directory.Exists(Web)) Count(Web);
+        if (Location.Custom && !Location.Owned()) partial = true;
+        else if (Directory.Exists(Web)) Count(Web);
         long Sum(params string[] files) => files.Sum(file => FileSize(Path.Combine(root, file)));
         long db = Sum("library.db", "library.db-wal", "library.db-shm", "library.db-journal");
         long legacy = Sum("library.json");
@@ -84,7 +108,7 @@ internal sealed class AppStorage(string root)
     // The browser owns all profile files. Never delete directories or clear cookies / site data.
     internal async Task ClearWebCache(Window owner)
     {
-        if (!Safe(root) || !Safe(Web) || !Safe(Path.Combine(Web, "EBWebView"))) throw new IOException();
+        if (!Safe(root) || !Location.Owned() || !Safe(Web) || !Safe(Path.Combine(Web, "EBWebView"))) throw new IOException();
         var hwnd = new WindowInteropHelper(owner).EnsureHandle();
         var env = await CoreWebView2Environment.CreateAsync(null, Web);
         foreach (var (path, name) in new[] { (ProfilePath, "SonnyMusic"), (QQProfilePath, QQProfile) })

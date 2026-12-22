@@ -10,19 +10,27 @@
     <Property Id="ARPPRODUCTICON" Value="SonnyIcon"/>
     <Property Id="ARPNOMODIFY" Value="1" />
     <Property Id="MSIRESTARTMANAGERCONTROL" Value="Disable" />
+    <Property Id="INSTALLFOLDER" Secure="yes" />
+    <Property Id="CACHEFOLDER" Secure="yes" />
+    <Property Id="DESKTOPSHORTCUT" Secure="yes" />
+    <Property Id="WAVEERASE" Secure="yes" />
     <Property Id="CURRENTWINBUILD">
       <RegistrySearch Id="CurrentWinBuild" Root="HKLM" Key="SOFTWARE\Microsoft\Windows NT\CurrentVersion"
                       Name="CurrentBuildNumber" Type="raw" Bitness="always64" />
     </Property>
     <Launch Condition="Installed OR (VersionNT64 AND CURRENTWINBUILD &gt;= 19041)" Message="请使用 Windows 10 版本 2004 或更高版本的 64 位 Windows。" />
     <StandardDirectory Id="LocalAppDataFolder">
-      <Directory Id="InstallFolder" Name="Sonny wave Player">
+      <Directory Id="INSTALLFOLDER" Name="Sonny wave Player">
         <Component Id="Player" Guid="81B8FC04-7027-41A2-8CB5-3F64925A80DC">
           <File Id="PlayerExe" Name="Sonny wave.exe" Source="$(var.Payload)" Checksum="yes" />
           <RegistryValue Root="HKCU" Key="Software\Sonny wave\Installer" Name="Version"
                          Type="string" Value="[ProductVersion]" KeyPath="yes" />
+          <RegistryValue Root="HKCU" Key="Software\Sonny wave\Installer" Name="InstallFolder"
+                         Type="string" Value="[INSTALLFOLDER]" />
+          <RegistryValue Root="HKCU" Key="Software\Sonny wave\Installer" Name="DesktopLink"
+                         Type="string" Value="[WaveLink]" />
           <Shortcut Id="ProgramShortcut" Name="Sonny wave" Description="桌面音乐组件" Directory="ProgramMenuFolder"
-                    Target="[#PlayerExe]" WorkingDirectory="InstallFolder" Icon="SonnyIcon" />
+                    Target="[#PlayerExe]" WorkingDirectory="INSTALLFOLDER" Icon="SonnyIcon" />
           <RemoveFolder Id="RemoveInstallFolder" On="uninstall" />
         </Component>
       </Directory>
@@ -31,11 +39,19 @@
     <Feature Id="SonnyWave" Title="Sonny wave" Level="1">
       <ComponentRef Id="Player" />
     </Feature>
+    <Binary Id="PlayerIcon" SourceFile="assets\SonnyWave.ico" />
+    <Binary Id="SetupCode" SourceFile="$(var.SetupActions)" />
+    <CustomAction Id="WaveChoose" BinaryRef="SetupCode" DllEntry="WaveChoose" Execute="immediate" Return="check" />
+    <CustomAction Id="WavePlan" BinaryRef="SetupCode" DllEntry="WavePlan" Execute="immediate" Return="check" />
+    <CustomAction Id="WaveFinish" BinaryRef="SetupCode" DllEntry="WaveFinish" Execute="immediate" Return="ignore" />
+    <InstallExecuteSequence>
+      <Custom Action="WavePlan" Before="CostInitialize" />
+      <Custom Action="WaveFinish" After="InstallFinalize" Condition="WavePlanned AND NOT UPGRADINGPRODUCTCODE" />
+    </InstallExecuteSequence>
     <UIRef Id="WixUI_Common"/>
     <UI>
       <TextStyle Id="WaveNormal" FaceName="Microsoft YaHei UI" Size="9" Red="35" Green="55" Blue="79" />
       <TextStyle Id="WaveTitle" FaceName="Microsoft YaHei UI" Size="18" Bold="yes" Red="21" Green="43" Blue="67" />
-      <TextStyle Id="WaveAccent" FaceName="Microsoft YaHei UI" Size="10" Bold="yes" Red="184" Green="69" Blue="13" />
       <TextStyle Id="WixUI_Font_Normal" FaceName="Microsoft YaHei UI" Size="9" />
       <TextStyle Id="WixUI_Font_Bigger" FaceName="Microsoft YaHei UI" Size="12" />
       <TextStyle Id="WixUI_Font_Title" FaceName="Microsoft YaHei UI" Size="10" Bold="yes" />
@@ -46,41 +62,11 @@
       <DialogRef Id="CancelDlg" />
       <DialogRef Id="FilesInUse" />
       <DialogRef Id="ProgressDlg" />
-      <Dialog Id="Welcome" Width="334" Height="216" Title="[ProductName] 安装">
-        <Control Id="Logo" Type="Icon" X="22" Y="19" Width="39" Height="39" IconSize="48" Text="PlayerIcon" />
-        <Control Id="Brand" Type="Text" X="71" Y="18" Width="230" Height="26" Text="{\WaveTitle}Sonny wave" Transparent="yes" />
-        <Control Id="Version" Type="Text" X="72" Y="46" Width="220" Height="15" Text="{\WaveAccent}桌面音乐组件   /   v[ProductVersion]" />
-        <Control Id="Scope" Type="Text" X="24" Y="77" Width="288" Height="38" Text="将为当前用户安装，并在开始菜单添加快捷方式。安装和升级都会保留你的歌单、设置和音乐文件。" />
-        <Control Id="Help" Type="Text" X="24" Y="123" Width="288" Height="36" Text="如果 Sonny wave 正在运行，请先从托盘退出。安装后可以在 Windows 设置的「应用」中卸载。" />
-        <Control Id="Line" Type="Line" X="0" Y="168" Width="334" Height="1" />
-        <Control Id="Install" Type="PushButton" X="150" Y="181" Width="80" Height="23" Default="yes" Text="安装(&amp;I)">
-          <Publish Event="EndDialog" Value="Return" />
-        </Control>
-        <Control Id="Cancel" Type="PushButton" X="237" Y="181" Width="74" Height="23" Cancel="yes" Text="取消">
-          <Publish Event="EndDialog" Value="Exit" />
-        </Control>
-      </Dialog>
-      <Dialog Id="Manage" Width="334" Height="166" Title="[ProductName]">
-        <Control Id="Header" Type="Text" X="23" Y="19" Width="294" Height="32" Text="{\WaveTitle}管理 Sonny wave" />
-        <Control Id="Note" Type="Text" X="24" Y="62" Width="284" Height="42" Text="修复将重新检查程序文件。卸载会移除安装的程序和开始菜单快捷方式，歌单与设置保留在本机。" />
-        <Control Id="Repair" Type="PushButton" X="71" Y="122" Width="76" Height="22" Text="修复">
-          <Publish Property="REINSTALL" Value="ALL" Order="1" />
-          <Publish Property="REINSTALLMODE" Value="amus" Order="2" />
-          <Publish Property="WixUI_InstallMode" Value="Repair" Order="3" />
-          <Publish Event="EndDialog" Value="Return" Order="4" />
-        </Control>
-        <Control Id="Remove" Type="PushButton" X="153" Y="122" Width="76" Height="22" Text="卸载">
-          <Publish Property="REMOVE" Value="ALL" Order="1" />
-          <Publish Property="WixUI_InstallMode" Value="Remove" Order="2" />
-          <Publish Event="EndDialog" Value="Return" Order="3" />
-        </Control>
-        <Control Id="Cancel" Type="PushButton" X="235" Y="122" Width="76" Height="22" Default="yes" Cancel="yes" Text="取消">
-          <Publish Event="EndDialog" Value="Exit" />
-        </Control>
-      </Dialog>
       <Dialog Id="Finished" Width="334" Height="158" Title="[ProductName]">
-        <Control Id="Brand" Type="Text" X="24" Y="21" Width="289" Height="33" Text="{\WaveTitle}Sonny wave" />
-        <Control Id="Notice" Type="Text" X="24" Y="65" Width="287" Height="34" Text="操作已完成。你的歌单和设置保留在当前用户的本机数据目录中。" />
+        <Control Id="Logo" Type="Icon" X="20" Y="18" Width="39" Height="39" IconSize="48" Text="PlayerIcon" />
+        <Control Id="Brand" Type="Text" X="70" Y="21" Width="244" Height="33" Text="{\WaveTitle}Sonny wave" />
+        <Control Id="Notice" Type="Text" X="24" Y="65" Width="287" Height="38" Text="安装完成。请从开始菜单打开 Sonny wave。更改缓存位置后，首次启动会自动迁移缓存。" HideCondition="REMOVE = &quot;ALL&quot;" />
+        <Control Id="Removed" Type="Text" X="24" Y="65" Width="287" Height="38" Text="卸载完成。音乐原文件、自行导出的备份和云端歌单均已保留。" Hidden="yes" ShowCondition="REMOVE = &quot;ALL&quot;" />
         <Control Id="Done" Type="PushButton" X="231" Y="116" Width="78" Height="23" Default="yes" Cancel="yes" Text="完成">
           <Publish Event="EndDialog" Value="Return" />
         </Control>
@@ -93,12 +79,10 @@
       <InstallUISequence>
         <Show Dialog="FatalError" OnExit="error" />
         <Show Dialog="UserExit" OnExit="cancel" />
-        <Show Dialog="Welcome" Before="Manage" Condition="NOT Installed"/>
-        <Show Dialog="Manage" Before="ProgressDlg" Condition="Installed AND NOT REMOVE AND NOT REINSTALL AND NOT RESUME"/>
+        <Custom Action="WaveChoose" Before="CostInitialize" Condition="UILevel = 5 AND NOT RESUME AND NOT REINSTALL AND NOT UPGRADINGPRODUCTCODE"/>
         <Show Dialog="ProgressDlg" Before="ExecuteAction" />
         <Show Dialog="Finished" OnExit="success" />
       </InstallUISequence>
     </UI>
-    <Binary Id="PlayerIcon" SourceFile="assets\SonnyWave.ico" />
   </Package>
 </Wix>

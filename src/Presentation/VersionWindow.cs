@@ -112,7 +112,7 @@ internal sealed partial class Widget
                     {
                         if (w.test) return;
                         var dlg = new Microsoft.Win32.OpenFileDialog
-                        { Title="选择与 SHA256SUMS.txt 一起保存的 Sonny wave.zip",Filter="Sonny wave 更新包|Sonny wave.zip" };
+                        { Title="选择与 SHA256SUMS.txt 保存在一起的更新包",Filter="Sonny wave 更新包|Sonny wave.zip;Sonny-wave-win-x64.zip" };
                         if (dlg.ShowDialog(view) != true) return;
                         file = dlg.FileName;
                     }
@@ -131,7 +131,7 @@ internal sealed partial class Widget
                 catch
                 {
                     status = rollback ? "上一版校验未通过，当前程序已保留。" :
-                        "无法校验更新。请把 Sonny wave.zip 和原配的 SHA256SUMS.txt 放在同一文件夹。";
+                        "无法校验更新。请把 ZIP 更新包和原配的 SHA256SUMS.txt 放在同一文件夹。";
                 }
                 finally { Lock(false); }
                 if (!closed) Home();
@@ -149,11 +149,11 @@ internal sealed partial class Widget
                     return item;
                 }
                 var changes = view.Card(Column(view.Label("版本记录",16,true),
-                    Note("网易云红心","登录后，点心形即可添加或取消喜欢。原有本机收藏保留，不会批量上传。"),
-                    Note("悬停黑胶","移入查看歌曲，按屏幕空间决定展开方向。收起时仍能单击或拖动。"),
-                    Note("播放与备份","短暂断网后尝试从原进度继续。歌单和设置支持备份与恢复。")));
+                    Note("自定义安装","选择程序目录和桌面快捷方式。卸载默认保留个人数据。"),
+                    Note("缓存位置","在「存储与缓存」中更改。退出并重新打开播放器后生效。"),
+                    Note("歌单与设置","安装版和免安装版共用本机数据，可在「存储与缓存」中导出备份。")));
                 if (managed)
-                    view.Page(edition,changes,view.Card(view.Pair("通过安装包更新","关闭播放器后打开新版 MSI。可在 Windows 设置的「应用」里卸载，歌单和设置保留在本机。")));
+                    view.Page(edition,changes,view.Card(view.Pair("通过安装包更新","退出播放器后打开新版 MSI。再次打开当前 MSI 可修复或卸载，卸载时可选择是否保留歌单和设置。")));
                 else
                 {
                     var update = view.Button("选择更新包",()=>_ = Load(false),true);
@@ -162,7 +162,7 @@ internal sealed partial class Widget
                         File.Exists(Path.Combine(root,VersionSlot.DirectoryName,VersionSlot.OldFile));
                     Available(undo,found,"首次更新成功后才有可回退的版本");
                     var message = view.Label(status.Length>0 ? status :
-                        "选择可信的 Sonny wave.zip，校验文件 SHA256SUMS.txt 需与它放在一起。更新前会再次确认。",12,false,true);
+                        "选择可信的 ZIP 更新包，校验文件 SHA256SUMS.txt 需与它放在一起。更新前会再次确认。",12,false,true);
                     message.Margin = new Thickness(0,5,0,0);
                     view.Page(edition,changes,view.Card(Column(view.Label("本地更新",15,true),message)),
                         Line(view.Label(found ? "已保留上一版" : "尚无历史版本",12,false,true),Group(undo,update)));

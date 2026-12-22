@@ -196,6 +196,19 @@ internal static partial class UiChecks
                     foreach (bool small in new[] { false, true })
                         Dialog(box, "设置 · " + nav, small: small);
                 }
+                var locations = center.BuildCacheWindow(() => @"D:\Music\Sonny wave Cache");
+                try
+                {
+                    Dialog(locations,"缓存目录 · 原位置");
+                    Require(!Find(locations,"保存位置").IsEnabled, "unchanged cache path requires no write");
+                    Click(locations,"选择文件夹");
+                    Require(Find(locations,"保存位置").IsEnabled,"folder choice must enable save");
+                    Dialog(locations,"缓存目录 · 选择", "cache-path" + (dark ? "-dark" : ""));
+                    Dialog(locations,"缓存目录 · 小屏幕",small:true);
+                    Click(locations,"恢复默认");
+                    Require(!Find(locations,"保存位置").IsEnabled,"reset restores current path");
+                }
+                finally { locations.Close(); }
                 foreach (bool managed in new[] { false,true })
                 {
                     var version = center.BuildVersion(managed);

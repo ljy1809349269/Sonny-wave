@@ -32,20 +32,9 @@ function Test-SonnyInstallerControls {
     $views = @(Read-SonnyMsiTable 'Dialog' @('Dialog','Control_First','Control_Default','Control_Cancel','Width','Height'))
     $controls = @(Read-SonnyMsiTable 'Control' @('Dialog_','Control','Type','Control_Next','Attributes','X','Y','Width','Height','Text'))
     $events = @(Read-SonnyMsiTable 'ControlEvent' @('Dialog_','Control_','Event','Argument','Condition','Ordering'))
-    $routes = @{
-        'Welcome.Install' = 'EndDialog=Return'
-        'Welcome.Cancel'  = 'EndDialog=Exit'
-        'Manage.Repair'   = '[REINSTALL]=ALL;[REINSTALLMODE]=amus;[WixUI_InstallMode]=Repair;EndDialog=Return'
-        'Manage.Remove'   = '[REMOVE]=ALL;[WixUI_InstallMode]=Remove;EndDialog=Return'
-        'Manage.Cancel'   = 'EndDialog=Exit'
-        'Finished.Done'   = 'EndDialog=Return'
-    }
-    $flow = @{
-        Welcome  = @('Install','Cancel')
-        Manage   = @('Repair','Remove','Cancel')
-        Finished = @('Done')
-    }
-    $defaults = @{Welcome='Install'; Manage='Cancel'; Finished='Done'}
+    $routes = @{ 'Finished.Done' = 'EndDialog=Return' }
+    $flow = @{ Finished = @('Done') }
+    $defaults = @{ Finished='Done' }
     foreach ($name in $flow.Keys) {
         $view = @($views | Where-Object Dialog -eq $name)
         $order = $flow[$name]
@@ -81,7 +70,7 @@ function Test-SonnyInstallerControls {
             Assert-SonnyPackage (($route -join ';') -ceq $routes[$key]) "button events on $key"
         }
     }
-    Write-Output 'OK 3 installer screens, 6 button routes, tab order, visibility and bounds'
+    Write-Output 'OK MSI completion dialog, button route, tab order, visibility and bounds'
 }
 try {
     $props=@{}
@@ -90,24 +79,50 @@ try {
     Assert-SonnyPackage ($props.UpgradeCode -eq '{07AE7E97-424D-4F12-A1BA-9A4070D6421F}' -and $props.ProductLanguage -eq '2052') 'upgrade family / language'
     Assert-SonnyPackage (-not $props.ALLUSERS -and $props.MSIRESTARTMANAGERCONTROL -eq 'Disable') 'user scope or restart'
     $tables=@((Read-SonnyMsiTable '_Tables' @('Name')).Name)
-    foreach ($t in 'ServiceInstall','ServiceControl','CustomAction','RemoveRegistry','Environment','IniFile','MoveFiles','DuplicateFile') {
+    foreach ($t in 'ServiceInstall','ServiceControl','RemoveRegistry','Environment','IniFile','MoveFiles','DuplicateFile') {
         Assert-SonnyPackage ($t -notin $tables) "unexpected table $t"
     }
-    $dirs=@(Read-SonnyMsiTable 'Directory' @('Directory','Directory_Parent','DefaultDir')|Where-Object Directory -eq 'InstallFolder')
+    $dirs=@(Read-SonnyMsiTable 'Directory' @('Directory','Directory_Parent','DefaultDir')|Where-Object Directory -eq 'INSTALLFOLDER')
     Assert-SonnyPackage ($dirs.Count -eq 1 -and $dirs[0].Directory_Parent -eq 'LocalAppDataFolder' -and ($dirs[0].DefaultDir -split '\|')[-1] -eq 'Sonny wave Player') 'profile isolation'
     $assets=@(Read-SonnyMsiTable 'File' @('File','FileName'))
     Assert-SonnyPackage ($assets.Count -eq 1 -and $assets[0].File -eq 'PlayerExe' -and ($assets[0].FileName -split '\|')[-1] -eq 'Sonny wave.exe') 'payload allowlist'
     $cleanup=@(Read-SonnyMsiTable 'RemoveFile' @('FileName','DirProperty','InstallMode'))
-    Assert-SonnyPackage ($cleanup.Count -eq 1 -and -not $cleanup[0].FileName -and $cleanup[0].DirProperty -eq 'InstallFolder' -and $cleanup[0].InstallMode -eq 2) 'uninstall scope'
-    $registry=@(Read-SonnyMsiTable 'Registry' @('Root','Key','Name'))
-    Assert-SonnyPackage ($registry.Count -eq 1 -and $registry[0].Root -eq 1 -and $registry[0].Key -eq 'Software\Sonny wave\Installer' -and $registry[0].Name -eq 'Version') 'registry allowlist'
+    Assert-SonnyPackage ($cleanup.Count -eq 1 -and -not $cleanup[0].FileName -and $cleanup[0].DirProperty -eq 'INSTALLFOLDER' -and $cleanup[0].InstallMode -eq 2) 'uninstall scope'
+    $registry=@(Read-SonnyMsiTable 'Registry' @('Root','Key','Name','Value'))
+    $reg=@{Version='[ProductVersion]';InstallFolder='[INSTALLFOLDER]';DesktopLink='[WaveLink]'}
+    Assert-SonnyPackage ($registry.Count -eq 3) 'registry row count'
+    foreach ($row in $registry) {
+        Assert-SonnyPackage ($row.Root -eq 1 -and $row.Key -ceq 'Software\Sonny wave\Installer' -and
+            $reg.ContainsKey($row.Name) -and $row.Value -ceq $reg[$row.Name]) 'per-user preferences'
+        $reg.Remove($row.Name)
+    }
+    foreach ($p in 'INSTALLFOLDER','CACHEFOLDER','DESKTOPSHORTCUT','WAVEERASE') {
+        Assert-SonnyPackage ($p -cin ($props.SecureCustomProperties -split ';') -and !$props.ContainsKey($p)) "unforced options $p"
+    }
+    $programs = @(Read-SonnyMsiTable 'CustomAction' @('Action','Type','Source','Target'))
+    $allowed = @{WaveChoose=1;WavePlan=1;WaveFinish=65}
+    Assert-SonnyPackage ($programs.Count -eq 3) 'custom action count'
+    foreach ($action in $programs) {
+        Assert-SonnyPackage ($action.Source -ceq 'SetupCode' -and $action.Target -ceq $action.Action -and
+            $allowed.ContainsKey($action.Action) -and $allowed[$action.Action] -eq [int]$action.Type) 'setup action allowlist'
+        $allowed.Remove($action.Action)
+    }
+    $setupUI = @(Read-SonnyMsiTable 'InstallUISequence' @('Action','Condition','Sequence'))
+    $wizard = @($setupUI | Where-Object Action -eq 'WaveChoose')
+    Assert-SonnyPackage ($wizard.Count -eq 1 -and [int]$wizard[0].Sequence -lt [int]($setupUI|Where-Object Action -eq 'CostInitialize').Sequence -and
+        $wizard[0].Condition -ceq 'UILevel = 5 AND NOT RESUME AND NOT REINSTALL AND NOT UPGRADINGPRODUCTCODE') 'interactive wizard only'
+    $execution = @(Read-SonnyMsiTable 'InstallExecuteSequence' @('Action','Condition','Sequence'))
+    $guard = ($execution|Where-Object Action -eq 'WavePlan')
+    $post = ($execution|Where-Object Action -eq 'WaveFinish')
+    Assert-SonnyPackage ($guard -and !$guard.Condition -and [int]$guard.Sequence -lt [int]($execution|Where-Object Action -eq 'CostInitialize').Sequence -and
+        $post.Condition -ceq 'WavePlanned AND NOT UPGRADINGPRODUCTCODE' -and [int]$post.Sequence -gt [int]($execution|Where-Object Action -eq 'InstallFinalize').Sequence) 'validated before costing, user changes only after success'
     $shortcut=@(Read-SonnyMsiTable 'Shortcut' @('Shortcut','Directory_','Target'))
     Assert-SonnyPackage ($shortcut.Count -eq 1 -and $shortcut[0].Directory_ -eq 'ProgramMenuFolder' -and $shortcut[0].Target -eq '[#PlayerExe]') 'shortcut scope'
     $seq=@{}
     Read-SonnyMsiTable 'InstallExecuteSequence' @('Action','Sequence') | ForEach-Object { $seq[$_.Action]=[int]$_.Sequence }
     Assert-SonnyPackage ($seq.RemoveExistingProducts -gt $seq.InstallInitialize -and $seq.RemoveExistingProducts -lt $seq.InstallFinalize) 'upgrade transaction'
     $dialogs=@((Read-SonnyMsiTable 'InstallUISequence' @('Action')).Action)
-    foreach($name in 'Welcome','Manage','ProgressDlg','Finished','FatalError','UserExit') {
+    foreach($name in 'WaveChoose','ProgressDlg','Finished','FatalError','UserExit') {
         Assert-SonnyPackage ($name -in $dialogs) "dialog $name"
     }
     $upgrades = @(Read-SonnyMsiTable 'Upgrade' @('UpgradeCode','VersionMin','VersionMax','ActionProperty'))

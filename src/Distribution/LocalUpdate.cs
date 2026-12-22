@@ -10,11 +10,29 @@ namespace SonnyWave.Distribution;
 internal sealed class LocalUpdate : IDisposable
 {
     internal const string ZipName = "Sonny wave.zip";
+    internal const string DownloadName = "Sonny-wave-win-x64.zip";
     internal const string Checksums = "SHA256SUMS.txt";
     internal static string Root => Path.GetDirectoryName(Environment.ProcessPath!)!;
-    internal static bool InstallerManaged => string.Equals(Root,Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Sonny wave Player"),
-        StringComparison.OrdinalIgnoreCase);
+    internal static bool IsManaged(string root, string? registered)
+    {
+        if (string.IsNullOrWhiteSpace(registered) || !Path.IsPathFullyQualified(registered)) return false;
+        try { return LocalFolders.Same(Path.GetFullPath(root),Path.GetFullPath(registered)); }
+        catch (Exception) { return false; }
+    }
+    internal static bool InstallerManaged
+    {
+        get
+        {
+            if (IsManaged(Root, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "Sonny wave Player"))) return true;
+            try
+            {
+                using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Sonny wave\Installer");
+                return IsManaged(Root,key?.GetValue("InstallFolder") as string);
+            }
+            catch (Exception) { return true; } // Do not offer a ZIP replacement on a failed probe.
+        }
+    }
     internal string Current { get; }
     internal string Next { get; }
     internal string Version { get; }
@@ -69,7 +87,9 @@ internal sealed class LocalUpdate : IDisposable
 
     internal static LocalUpdate InspectZip(string root, string filename, string installed)
     {
-        if (!string.Equals(Path.GetFileName(filename),ZipName,StringComparison.OrdinalIgnoreCase))
+        var packageName = Path.GetFileName(filename);
+        if (!string.Equals(packageName,ZipName,StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(packageName,DownloadName,StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException();
         var manifest = Path.Combine(Path.GetDirectoryName(filename)!,Checksums);
         var details = new FileInfo(manifest);
@@ -79,7 +99,7 @@ internal sealed class LocalUpdate : IDisposable
         string current = VersionSlot.Hash(Path.Combine(root,VersionSlot.Entry));
         using var stream = File.OpenRead(filename);
         if (stream.Length is < 1024 or > 250_000_000 ||
-            Convert.ToHexString(SHA256.HashData(stream)) != Expected(manifest,ZipName)) throw new InvalidDataException();
+            Convert.ToHexString(SHA256.HashData(stream)) != Expected(manifest,packageName)) throw new InvalidDataException();
         stream.Position = 0;
         using var archive = new ZipArchive(stream,ZipArchiveMode.Read);
         if (archive.Entries.Count is < 1 or > 32) throw new InvalidDataException();

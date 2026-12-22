@@ -286,6 +286,7 @@ class Program
         if (args.SequenceEqual(["--quiet-qq-share"])) return DesktopChecks.Run(check: QQImportChecks.Share);
         if (args.SequenceEqual(["--quiet-panel"])) return DesktopChecks.Run(check: ImportChecks.QuietPanel);
         if (args.SequenceEqual(["--quiet-settings"])) return DesktopChecks.Run(check: QuietChecks.Settings);
+        if (args.SequenceEqual(["--setup-storage"])) return DesktopChecks.Run(check: SetupStorageChecks.Run);
         if (args.SequenceEqual(["--quiet-visual"])) return DesktopChecks.Run(check: w =>
         {
             ExperienceChecks.RenderOnly();

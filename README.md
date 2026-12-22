@@ -7,9 +7,9 @@
 <p align="center">在 Windows 桌面上，留一张会转的唱片。</p>
 
 <p align="center">
-  <strong><a href="https://github.com/ljy1809349269/Sonny-wave/releases/download/v1.0.0/Sonny-wave-win-x64.zip">下载免安装版 ZIP</a></strong> ·
-  <a href="https://github.com/ljy1809349269/Sonny-wave/releases/download/v1.0.0/Sonny-wave-win-x64.msi">下载安装版 MSI</a> ·
-  <a href="https://github.com/ljy1809349269/Sonny-wave/releases/tag/v1.0.0">1.0.0 版本说明与校验值</a>
+  <strong><a href="https://github.com/ljy1809349269/Sonny-wave/releases/download/v1.0.1/Sonny-wave-win-x64.zip">下载免安装版 ZIP</a></strong> ·
+  <a href="https://github.com/ljy1809349269/Sonny-wave/releases/download/v1.0.1/Sonny-wave-win-x64.msi">下载安装版 MSI</a> ·
+  <a href="https://github.com/ljy1809349269/Sonny-wave/releases/tag/v1.0.1">1.0.1 版本说明与校验值</a>
 </p>
 
 ![Sonny wave 浅色与深色毛玻璃模式。上排为黑胶唱机，下排为 CD 机](design/preview.png)
@@ -22,11 +22,31 @@ Sonny wave 把本地音乐、在线歌单和播放器控制放在同一个桌面
 
 | 想怎样使用 | 操作 |
 | --- | --- |
-| 先试试看 | 下载 [ZIP 免安装版](https://github.com/ljy1809349269/Sonny-wave/releases/download/v1.0.0/Sonny-wave-win-x64.zip)，完整解压到可写文件夹，双击 `Sonny wave.exe` |
-| 从开始菜单打开 | 下载 [MSI 安装版](https://github.com/ljy1809349269/Sonny-wave/releases/download/v1.0.0/Sonny-wave-win-x64.msi)，安装后在开始菜单搜索 Sonny wave |
+| 先试试看 | 下载 [ZIP 免安装版](https://github.com/ljy1809349269/Sonny-wave/releases/download/v1.0.1/Sonny-wave-win-x64.zip)，完整解压到可写文件夹，双击 `Sonny wave.exe` |
+| 选择安装位置 | 下载 [MSI 安装版](https://github.com/ljy1809349269/Sonny-wave/releases/download/v1.0.1/Sonny-wave-win-x64.msi)，选好安装目录、缓存位置和桌面快捷方式，安装后从开始菜单或桌面打开 |
 | 还没准备好音乐 | 先听内置的 48 秒原创片段《Sea Glass》，无需登录 |
 
-请用上方的 Windows 下载链接。GitHub 的 **Code → Download ZIP** 提供源码。当前版本没有数字签名，Windows 可能提示未知发布者。可在[校验文件](https://github.com/ljy1809349269/Sonny-wave/releases/download/v1.0.0/SHA256SUMS.txt)中核对下载内容。
+请用上方的 Windows 下载链接。GitHub 的 **Code → Download ZIP** 提供源码。当前版本没有数字签名，Windows 可能提示未知发布者。可在[校验文件](https://github.com/ljy1809349269/Sonny-wave/releases/download/v1.0.1/SHA256SUMS.txt)中核对下载内容。
+
+### 安装、升级与卸载
+
+1. 从托盘退出旧版，双击 MSI。默认安装在 `%LOCALAPPDATA%\Sonny wave Player`。点「浏览」选上级文件夹会自动补上程序目录名，也可以直接编辑完整路径。安装目录和缓存目录请分开。
+2. 「创建桌面快捷方式」默认勾选。已有其他同名入口时会尝试使用「Sonny wave (安装版)」。取消勾选后仍可从开始菜单打开。
+3. **安装版升级**直接运行新版 MSI。再次打开同版 MSI，选「卸载…」，默认保留个人数据。取消勾选后还需再次确认。静默卸载始终保留数据。
+4. **免安装版升级**可在「设置 → 关于 → 版本与更新」选新版 ZIP。把同批次的 [SHA256SUMS.txt](https://github.com/ljy1809349269/Sonny-wave/releases/download/v1.0.1/SHA256SUMS.txt) 放在 ZIP 旁。从 1.0.0 的内置更新入口升级时，请先把 ZIP 改名为 `Sonny wave.zip`。从 1.0.1 起可以直接使用下载文件名。
+
+<details>
+<summary>查看安装、缓存和卸载界面</summary>
+
+![安装选项，示例路径可编辑](design/setup.png)
+
+![播放器中的缓存目录选择](design/cache-path.png)
+
+![卸载时默认保留个人数据](design/uninstall.png)
+
+![再次确认是否删除本机数据](design/confirm-erase.png)
+
+</details>
 
 ## 鼠标靠近时，再展开播放器
 
@@ -51,13 +71,16 @@ Sonny wave 把本地音乐、在线歌单和播放器控制放在同一个桌面
 
 <img src="design/recommend-daily.png" align="right" width="248" alt="示例数据演示每日推荐、播放权限与五行歌曲列表">
 
-**独立播放**  
+**独立播放**
+
 本地歌曲可以离线听。也可以复制网易云音乐或 QQ 音乐的公开歌单链接，回到组件按 <kbd>Ctrl</kbd> + <kbd>V</kbd>，预览后导入。在音乐库里按歌名或拼音首字母搜索，再点 ▶ 切换歌单。
 
-**网易云推荐与红心**  
+**网易云推荐与红心**
+
 登录后可查看每日推荐和推荐歌单。点击网易云歌曲的红心会尝试修改当前账号的喜欢状态。「音乐库 → 我喜欢的 → 刷新红心」可以核对手机上的修改。平台要求确认时，请按提示在官网页面核对。
 
-**客户端联动**  
+**客户端联动**
+
 在「设置 → 播放器联动」选择客户端联动。启动网易云音乐或 QQ 音乐并播放，组件可自动连接或锁定其中一个。对应客户端需要向 Windows 提供系统媒体控制会话。
 
 <br clear="both">
@@ -77,7 +100,9 @@ Sonny wave 把本地音乐、在线歌单和播放器控制放在同一个桌面
 
 ## 数据与备份
 
-歌单、设置和缓存保存在当前 Windows 用户的 `%LOCALAPPDATA%\Sonny wave`。两个版本共用这份数据，请一次使用一个入口。卸载后仍保留数据。
+两个版本共用当前 Windows 用户的歌单与设置，保存在 `%LOCALAPPDATA%\Sonny wave`。只需运行一个版本。**选择删除个人数据时，免安装版共用的歌单、收藏、设置、自动备份、登录资料、日志和缓存也会清除。** 本地音乐原文件、自己导出的备份和云端歌单不受影响。
+
+**更改缓存位置**　进入「设置 → 存储与缓存 → 缓存目录」，选择本机固定 NTFS 磁盘上的文件夹，或点「恢复默认」。保存后，从托盘退出并重新打开播放器。封面、网页缓存和网站登录资料会一起迁移到受保护的专用目录。默认封面目录为 `Cache\Covers`，默认网页目录为 `Web`。空间不足或文件被占用时，原文件会保留，可在排除问题后重启。
 
 在「设置 → 存储与缓存」清理缓存或导出备份。备份包含歌单和本机音乐路径，请妥善保管。备份不含音频文件和网页登录凭据。反馈问题时，请隐藏二维码、账号、歌单链接和本机路径。
 
@@ -93,5 +118,9 @@ Sonny wave 把本地音乐、在线歌单和播放器控制放在同一个桌面
 自检通过后，程序位于 `src\bin\standalone\Sonny wave.exe`。如需验证源码，运行 `.\verify.ps1 -Silent`。此测试使用独立数据、内存渲染和静音音频输出，需要可用的音频设备与 WebView2。桌面交互测试请在独立环境中运行。
 
 可选的联网导入测试使用环境变量 `SONNYWAVE_TEST_NETEASE_ID` 和 `SONNYWAVE_TEST_QQ_ID` 指定可公开访问的歌单数字 ID。默认静默测试无需填写。
+
+需要制作 MSI 时，先运行 `.\packaging\Prepare.ps1 -Packaging`，再运行 `.\verify.ps1 -Silent`。使用 `.\package.ps1 -VerifiedHash (Get-FileHash -LiteralPath '.\src\bin\standalone\Sonny wave.exe').Hash` 在 `.check` 中生成并验证安装版和免安装版。安装程序使用 Windows 的 .NET Framework 4.8、WiX 4.0.6 和 [WiX DTF 5.0.2](https://www.nuget.org/packages/WixToolset.Dtf.WindowsInstaller/5.0.2)（[MS-RL](https://licenses.nuget.org/MS-RL)）。
+
+`.\tests\SetupLifecycle.ps1 -ExerciseMsi` 会实际调用 Windows Installer，使用临时产品标识、目录、快捷方式和注册表键。已获取 `v1.0.0` 标签的仓库可追加 `-Legacy` 验证旧安装布局的升级。
 
 第三方组件声明见 [assets](assets/) 和程序内「设置 → 关于 → 版本与更新 → 第三方许可」。

@@ -67,6 +67,18 @@ internal static partial class ReleaseGates
                     Require(cancel.Current==initial && cancel.Version==incoming && cancel.Next==next &&
                         !cancel.Rollback && VersionSlot.Hash(pending)==next,"inspection mismatch");
                 Require(!File.Exists(pending) && VersionSlot.Hash(target)==initial,"cancel did not discard staged update");
+                var download = Path.Combine(root,LocalUpdate.DownloadName);
+                File.Copy(zip,download);
+                var sums = Path.Combine(root, LocalUpdate.Checksums);
+                File.WriteAllText(sums,VersionSlot.Hash(download)+"  "+LocalUpdate.DownloadName+"\n"+next+"  "+VersionSlot.Entry+"\n");
+                using (var fromGitHub = LocalUpdate.InspectZip(root,download,installed))
+                    Require(fromGitHub.Next==next && fromGitHub.Version==incoming,"GitHub ZIP name not recognized");
+                File.AppendAllText(sums,initial+"  "+LocalUpdate.DownloadName+"\n");
+                bool duplicate=false;
+                try { using var ignored=LocalUpdate.InspectZip(root,download,installed); }
+                catch (InvalidDataException) { duplicate=true; }
+                Require(duplicate && !File.Exists(pending) && VersionSlot.Hash(target)==initial,"ambiguous download manifest accepted");
+                Console.WriteLine("OK GitHub release filename and conflicting SHA-256 rejected");
                 using var update = LocalUpdate.InspectZip(root,zip,installed);
                 VersionSlot.Apply(root,pending,update.Current,update.Next);
             }

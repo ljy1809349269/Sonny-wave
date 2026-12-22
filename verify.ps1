@@ -20,7 +20,7 @@ try {
         $checks = @('quiet-audio', 'state', 'output', 'local-art', 'account', 'network', 'library', 'interactions', 'vinyl', 'drag', 'ui', 'motion', 'quiet-import', 'recommendations', 'qq-playback', 'quiet-webaudio', 'quiet-settings', 'recovery',
             'restart', 'workspace', 'stress', 'quiet-visual')
     }
-    $checks += @('hearts','release-gates')
+    $checks += @('hearts','release-gates','setup-storage')
     if ($PersonalLibrary -and (Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA 'Sonny wave\Recovery\before-1.0.0.zip'))) {
         $checks += 'restore-copy'
     }

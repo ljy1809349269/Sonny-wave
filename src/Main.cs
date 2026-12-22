@@ -276,6 +276,7 @@ internal sealed partial class Widget : Window
         else if (settingsStore.ReadOnly) Hint("设置只读 · 原文件已保留", 6);
         else if (interrupted) Hint("已恢复上次进度 · 点击播放继续", 5);
         else if (libraryStore.Reconciled) Hint("已合并最近播放 · 原件已备份", 5);
+        else if (storage.LocationMessage.Length > 0 && !freshInstall) Hint(storage.LocationMessage, 7);
         else if (!closed && freshInstall && !S.Guided && Environment.GetCommandLineArgs().Length == 1) ShowGuide();
     }
     internal void Home()

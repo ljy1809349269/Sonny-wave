@@ -68,4 +68,5 @@ if ((Get-FileHash -LiteralPath $ui).Hash -ne 'BBE4A8A9BF934EF1BF87A7CFB54AEEB695
     throw 'Unexpected WiX UI extension.'
 }
 Write-Output "OK WiX and UI $version"
+& (Join-Path $PSScriptRoot 'SetupTools.ps1') -Offline:$Offline
 if (Test-Path -LiteralPath $stage) { Write-Output "Verified tool downloads in $stage" }

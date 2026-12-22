@@ -115,7 +115,8 @@ internal static class WebAudioChecks
 
     internal static async Task Profiles(Widget w)
     {
-        var folder = Path.GetFullPath(Path.Combine(".check","qq-playback-media","profiles"));
+        var scope = Path.GetFullPath(Path.Combine(".check","profiles-"+Guid.NewGuid().ToString("N")));
+        var folder = Path.Combine(scope,"home");
         Directory.CreateDirectory(folder);
         var storage = new AppStorage(folder);
         string path = Path.Combine(folder, "fixture");
@@ -151,10 +152,34 @@ internal static class WebAudioChecks
             Check(await Read(a)=="\"a\"" && await Read(b)=="\"b\"","isolated local test markers");
             await storage.ClearWebCache(host);
             Check(await Read(a)=="\"a\"" && await Read(b)=="\"b\"", "web cache clear preserves both site sessions");
+            storage.ChooseDirectory(Path.Combine(scope,"custom cache"));
+            var exited = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            env.BrowserProcessExited += (_,_) => exited.TrySetResult();
+            qq.Close(); net.Close(); qq=null; net=null;
+            await exited.Task.WaitAsync(TimeSpan.FromSeconds(20));
+            var moved = await Task.Run(() => new AppStorage(folder));
+            Check(moved.Location.Custom && moved.Location.Owned() && !Directory.Exists(storage.ProfilePath),
+                "relocate the real WebView2 user folder only after browser shutdown");
+            storage = moved;
+            env = await CoreWebView2Environment.CreateAsync(null,storage.Web);
+            net = await Open("SonnyMusic"); qq = await Open(AppStorage.QQProfile);
+            a = net.CoreWebView2; b = qq.CoreWebView2;
+            Check(await Read(a)=="\"a\"" && await Read(b)=="\"b\"" &&
+                LocalFolders.Within(a.Profile.ProfilePath, storage.Web) && LocalFolders.Within(b.Profile.ProfilePath, storage.Web),
+                "real WebView2 session markers and profile separation survive relocation");
+            await storage.ClearWebCache(host);
+            Check(await Read(a)=="\"a\"" && await Read(b)=="\"b\"","clear in custom folder leaves both site stores intact");
             await b.Profile.ClearBrowsingDataAsync(CoreWebView2BrowsingDataKinds.AllProfile);
             Check(await Read(a)=="\"a\"" && await Read(b)=="null", "QQ profile sign-out leaves the separate NetEase profile intact");
             await a.Profile.ClearBrowsingDataAsync(CoreWebView2BrowsingDataKinds.AllProfile);
             Check(!host.IsVisible && !w.IsVisible && w.DesktopHandle==IntPtr.Zero,"no user interface during profile checks");
+            var stopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            env.BrowserProcessExited += (_,_) => stopped.TrySetResult();
+            qq.Close(); net.Close(); qq=null; net=null;
+            await stopped.Task.WaitAsync(TimeSpan.FromSeconds(20));
+            Check(await Task.Run(() => SonnyWave.Setup.RemoveProfile.Erase(folder)) &&
+                !Directory.Exists(storage.ProfilePath) && !Directory.Exists(storage.QQProfilePath) &&
+                File.Exists(Path.Combine(path,"state.html")),"confirmed erase removes closed WebView2 profiles without removing user files");
         }
         finally { qq?.Close(); net?.Close(); host.Close(); }
     }

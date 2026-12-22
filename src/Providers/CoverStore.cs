@@ -5,10 +5,10 @@ namespace SonnyWave;
 
 // Own exactly the SHA-256-named public artwork files in Cache/Covers. Private avatars,
 // signed audio addresses, cookies and audio bytes are never sent to this store.
-internal sealed class CoverStore(string root, long budget = 100L * 1024 * 1024)
+internal sealed class CoverStore(string root, long budget = 100L * 1024 * 1024, ProfileStorage? location = null)
 {
-    readonly string cache = Path.Combine(root, "Cache");
-    readonly string directory = Path.Combine(root, "Cache", "Covers");
+    readonly string cache = location?.Area ?? Path.Combine(root, "Cache");
+    readonly string directory = location?.Covers ?? Path.Combine(root, "Cache", "Covers");
     readonly object gate = new();
     internal static readonly TimeSpan Lifetime = TimeSpan.FromDays(14);
     int epoch;
@@ -18,6 +18,7 @@ internal sealed class CoverStore(string root, long budget = 100L * 1024 * 1024)
     internal const int FileLimit = 2048;
     bool SafeDir(bool create)
     {
+        if (location is { Custom: true } && !location.Owned()) return false;
         foreach (var folder in new[] { root, cache, directory })
         {
             if (!Directory.Exists(folder))
