@@ -1,0 +1,47 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <Version>1.0.0</Version>
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <EnableSingleFileAnalyzer>true</EnableSingleFileAnalyzer>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Product>Sonny wave</Product>
+    <Company>Sonny wave</Company>
+    <Description>Sonny wave 桌面音乐组件</Description>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+    <!-- WPF owns per-monitor DPI through the process manifest. -->
+    <NoWarn>$(NoWarn);WFAC010;WFO0003</NoWarn>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <AssemblyName>Sonny wave</AssemblyName>
+    <RootNamespace>SonnyWave</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>../assets/SonnyWave.ico</ApplicationIcon>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="Core/**/*.cs" />
+    <Compile Include="../packaging/VersionSlot.cs" Link="Distribution/VersionSlot.cs" />
+    <EmbeddedResource Include="../assets/*-*.txt;../assets/RuntimeNotices/*.txt">
+      <LogicalName>Notices.%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="../assets/SonnyWave.ico" LogicalName="SonnyWave.AppIcon" />
+    <EmbeddedResource Include="$(IntermediateOutputPath)SonnySwitch.exe" LogicalName="SonnySwitch" />
+    <ProjectReference Include="Core/SonnyWave.Core.csproj" />
+    <InternalsVisibleTo Include="WidgetChecks" />
+    <Resource Include="../assets/SeaGlass.png" Link="SeaGlass.png" />
+    <PackageReference Include="Microsoft.Data.Sqlite.Core" Version="10.0.16" />
+    <PackageReference Include="SQLitePCLRaw.provider.winsqlite3" Version="2.1.11" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
+    <PackageReference Include="NAudio" Version="2.2.1" />
+    <PackageReference Include="TagLibSharp" Version="2.3.0" />
+  </ItemGroup>
+  <Target Name="PrepareVersionSwitch" BeforeTargets="PrepareForBuild"
+          Inputs="../packaging/VersionSlot.cs;../packaging/SwitchMain.cs;app.manifest;../assets/SonnyWave.ico"
+          Outputs="$(IntermediateOutputPath)SonnySwitch.exe">
+    <MakeDir Directories="$(IntermediateOutputPath)" />
+    <Exec Command="&quot;$(WINDIR)\Microsoft.NET\Framework64\v4.0.30319\csc.exe&quot; /nologo /target:winexe /platform:x64 /codepage:65001 /optimize+ /win32manifest:app.manifest /win32icon:..\assets\SonnyWave.ico /out:&quot;$(IntermediateOutputPath)SonnySwitch.exe&quot; ..\packaging\VersionSlot.cs ..\packaging\SwitchMain.cs" />
+  </Target>
+</Project>

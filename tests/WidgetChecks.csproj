@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+<PropertyGroup>
+<OutputType>Exe</OutputType>
+<TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+<UseWPF>true</UseWPF>
+<UseWindowsForms>true</UseWindowsForms>
+<!-- WPF owns per-monitor DPI through the shared process manifest. -->
+<NoWarn>$(NoWarn);WFAC010;WFO0003</NoWarn>
+<ApplicationManifest>../src/app.manifest</ApplicationManifest>
+<Nullable>enable</Nullable>
+</PropertyGroup>
+<ItemGroup><ProjectReference Include="../src/SonnyWave.csproj" /></ItemGroup>
+</Project>

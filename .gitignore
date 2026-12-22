@@ -1,0 +1,11 @@
+**/bin/
+**/obj/
+.vs/
+*.user
+/.check/
+/Sonny wave.exe
+/ThirdPartyNotices/
+/.tools/
+/release/
+/.rollback/
+/assets/SonnyWave.Desktop-????????????.ico

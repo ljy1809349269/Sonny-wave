@@ -1,0 +1,196 @@
+<ResourceDictionary x:Class="SonnyWave.MenuTheme" x:ClassModifier="internal"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:wave="clr-namespace:SonnyWave">
+    <Style x:Key="MenuScrollBar" TargetType="{x:Type ScrollBar}">
+        <Setter Property="MinWidth" Value="11"/>
+        <Setter Property="Width" Value="11"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ScrollBar}">
+                    <Track x:Name="PART_Track" Orientation="Vertical" IsDirectionReversed="True">
+                        <Track.DecreaseRepeatButton>
+                            <RepeatButton Command="ScrollBar.PageUpCommand" Focusable="False" Opacity="0"/>
+                        </Track.DecreaseRepeatButton>
+                        <Track.Thumb>
+                            <Thumb>
+                                <Thumb.Template>
+                                    <ControlTemplate TargetType="{x:Type Thumb}">
+                                        <Grid Background="Transparent">
+                                            <Border x:Name="Grip" Width="4" CornerRadius="2" Background="{DynamicResource MenuSecondary}" Opacity=".42"/>
+                                        </Grid>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="Grip" Property="Opacity" Value=".8"/>
+                                            </Trigger>
+                                            <Trigger Property="IsDragging" Value="True">
+                                                <Setter TargetName="Grip" Property="Background" Value="{DynamicResource MenuAccent}"/>
+                                                <Setter TargetName="Grip" Property="Opacity" Value="1"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Thumb.Template>
+                            </Thumb>
+                        </Track.Thumb>
+                        <Track.IncreaseRepeatButton>
+                            <RepeatButton Command="ScrollBar.PageDownCommand" Focusable="False" Opacity="0"/>
+                        </Track.IncreaseRepeatButton>
+                    </Track>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="MenuScroll" TargetType="{x:Type ScrollViewer}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ScrollViewer}">
+                    <DockPanel>
+                        <ScrollBar x:Name="PART_VerticalScrollBar" Style="{StaticResource MenuScrollBar}"
+                            DockPanel.Dock="Right" Orientation="Vertical" Focusable="False"
+                            Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}"
+                            Maximum="{TemplateBinding ScrollableHeight}" ViewportSize="{TemplateBinding ViewportHeight}"
+                            Value="{Binding VerticalOffset, RelativeSource={RelativeSource TemplatedParent}, Mode=OneWay}"/>
+                        <ScrollContentPresenter x:Name="PART_ScrollContentPresenter"
+                            Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                            CanContentScroll="False" ClipToBounds="True"/>
+                    </DockPanel>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Setter Property="MaxHeight" Value="{DynamicResource MenuExtent}"/>
+        <Setter Property="HorizontalScrollBarVisibility" Value="Disabled"/>
+        <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
+        <Setter Property="CanContentScroll" Value="False"/>
+        <Setter Property="Focusable" Value="False"/>
+    </Style>
+
+    <Style x:Key="GlassMenu" TargetType="{x:Type ContextMenu}">
+        <Setter Property="FontFamily" Value="Microsoft YaHei UI"/>
+        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="Foreground" Value="{DynamicResource MenuInk}"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="UseLayoutRounding" Value="True"/>
+        <Setter Property="SnapsToDevicePixels" Value="True"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ContextMenu}">
+                    <Grid Margin="4,3,4,6" MinWidth="246" MaxWidth="348" KeyboardNavigation.DirectionalNavigation="Cycle">
+                        <Border Margin="0,3,0,-3" Background="#21112842" CornerRadius="19"/>
+                        <Border Padding="7" Background="{DynamicResource MenuGlass}" CornerRadius="18"
+                                BorderBrush="{DynamicResource MenuRim}" BorderThickness="1.2">
+                            <DockPanel LastChildFill="True">
+                                <Grid DockPanel.Dock="Top" Margin="10,6,10,9">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="25"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Image Width="19" Height="19" HorizontalAlignment="Left" IsHitTestVisible="False"
+                                           Source="{x:Static wave:BrandIcon.Menu}" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                    <TextBlock Grid.Column="1" Text="Sonny wave" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="2" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Margin="14,0,0,0" FontSize="12"
+                                        Foreground="{DynamicResource MenuSecondary}" HorizontalAlignment="Right"
+                                        VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                </Grid>
+                                <Border DockPanel.Dock="Top" Height="1" Background="{DynamicResource MenuLine}" Margin="6,0,6,5"/>
+                                <ScrollViewer Style="{StaticResource MenuScroll}">
+                                    <ItemsPresenter Margin="0,1" KeyboardNavigation.DirectionalNavigation="Cycle"/>
+                                </ScrollViewer>
+                            </DockPanel>
+                        </Border>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="GlassItem" TargetType="{x:Type MenuItem}">
+        <Setter Property="Foreground" Value="{DynamicResource MenuInk}"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type MenuItem}">
+                    <Grid MinWidth="194" MaxWidth="328" SnapsToDevicePixels="True" Background="Transparent">
+                        <Border x:Name="Row" Height="31" Margin="0,1" Background="{TemplateBinding Background}"
+                                CornerRadius="10" Padding="11,0,10,0" BorderThickness="1" BorderBrush="Transparent">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="25"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="14"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="Icon" FontFamily="Segoe MDL2 Assets" FontSize="15"
+                                    Foreground="{DynamicResource MenuSecondary}"
+                                    Text="{Binding Icon, RelativeSource={RelativeSource TemplatedParent}}"
+                                    HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                                <Path x:Name="Check" Data="M1,6 L5,10 L13,1" Stroke="{DynamicResource MenuAccent}"
+                                    StrokeThickness="2" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                    HorizontalAlignment="Left" VerticalAlignment="Center" Visibility="Collapsed"/>
+                                <TextBlock x:Name="Label" Grid.Column="1" Text="{Binding Header, RelativeSource={RelativeSource TemplatedParent}}"
+                                    VerticalAlignment="Center" TextTrimming="CharacterEllipsis" FontSize="14" MinWidth="70"/>
+                                <TextBlock x:Name="Shortcut" Grid.Column="2" Text="{TemplateBinding InputGestureText}"
+                                    Foreground="{DynamicResource MenuSecondary}" FontFamily="Segoe UI, Microsoft YaHei UI"
+                                    VerticalAlignment="Center" Margin="14,0,1,0" FontSize="12"/>
+                                <Path x:Name="Chevron" Grid.Column="3" Data="M0,0 L4,4 L0,8" Stroke="{DynamicResource MenuSecondary}"
+                                    StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                    HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Collapsed"/>
+                            </Grid>
+                        </Border>
+                        <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsSubmenuOpen}"
+                               Placement="Right" AllowsTransparency="True" Focusable="False"
+                               HorizontalOffset="-3" VerticalOffset="-8" PopupAnimation="{DynamicResource MenuAnimation}">
+                            <Grid Margin="4,3,4,6">
+                                <Border Margin="0,3,0,-3" CornerRadius="17" Background="#21112842"/>
+                                <Border CornerRadius="16" Background="{DynamicResource MenuGlass}" Padding="6" BorderThickness="1.2"
+                                    BorderBrush="{DynamicResource MenuRim}">
+                                    <ScrollViewer Style="{StaticResource MenuScroll}">
+                                        <ItemsPresenter x:Name="ItemsPresenter" KeyboardNavigation.DirectionalNavigation="Cycle"
+                                            KeyboardNavigation.TabNavigation="Cycle"/>
+                                    </ScrollViewer>
+                                </Border>
+                            </Grid>
+                        </Popup>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="HasItems" Value="True">
+                            <Setter TargetName="Chevron" Property="Visibility" Value="Visible"/>
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Check" Property="Visibility" Value="Visible"/>
+                            <Setter TargetName="Icon" Property="Visibility" Value="Collapsed"/>
+                            <Setter TargetName="Label" Property="FontWeight" Value="SemiBold"/>
+                            <Setter TargetName="Label" Property="Foreground" Value="{DynamicResource MenuAccent}"/>
+                        </Trigger>
+                        <Trigger Property="IsHighlighted" Value="True">
+                            <Setter TargetName="Row" Property="Background" Value="{DynamicResource MenuHover}"/>
+                            <Setter TargetName="Icon" Property="Foreground" Value="{DynamicResource MenuAccent}"/>
+                        </Trigger>
+                        <Trigger Property="IsSubmenuOpen" Value="True">
+                            <Setter TargetName="Row" Property="Background" Value="{DynamicResource MenuSelected}"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource MenuAccent}"/>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Row" Property="Background" Value="{DynamicResource MenuSelected}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Row" Property="Opacity" Value=".5"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="GlassDivider" TargetType="{x:Type Separator}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type Separator}">
+                    <Border Height="1" Background="{DynamicResource MenuLine}" Margin="8,5"/>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</ResourceDictionary>
