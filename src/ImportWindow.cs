@@ -79,7 +79,10 @@ internal sealed partial class Widget
         var primary = win.Button("预览歌单", null, true);
         var pasteButton = win.Button("从剪贴板粘贴", null);
         var footer = Line(win.Label($"每次最多 {PlaylistLinks.MaxBatch} 个链接，重复项自动合并。", 12, false, true), primary);
-        var note = win.Label("导入后直接点歌。需要登录时会打开对应平台的登录窗口。", 12, false, true);
+        string ProtectionNotice() => libraryStore.LegacyMismatch
+            ? "新旧音乐库记录不一致，已保护原歌单。当前只读，可以预览。"
+            : "音乐库暂时只读，可以预览。若文件被占用，解除占用后可重新检查。";
+        var note = win.Label("", 12, false, true);
         note.Margin = new Thickness(1, 3, 0, 18);
         CancellationTokenSource? reading = null;
         bool alive = true, saving = false, editing = true;
@@ -135,6 +138,8 @@ internal sealed partial class Widget
         void Input()
         {
             editing = true;
+            note.Text = libraryReadOnly ? ProtectionNotice() : "导入后直接点歌。需要登录时会打开对应平台的登录窗口。";
+            note.Foreground = libraryReadOnly ? win.Accent : win.Muted;
             Inspect();
             win.Page(inputTitle, hint, inputCard, inputTools, error, note, footer);
             win.ScrollHome();
@@ -159,8 +164,10 @@ internal sealed partial class Widget
             var unique = new HashSet<(string, string)>();
             int failed = 0, duplicates = 0, index = 0;
             var message = win.Label("", 13, false, true); message.MinHeight = 38;
+            System.Windows.Automation.AutomationProperties.SetLiveSetting(message, System.Windows.Automation.AutomationLiveSetting.Polite);
             var save = win.Button("确认导入", null, true);
             save.Bind(Commit);
+            bool checkedLibrary = false;
             void Selection()
             {
                 foreach (var (review, toggle) in selected)
@@ -168,7 +175,16 @@ internal sealed partial class Widget
                 var chosen = selected.Where(x => x.Toggle.IsChecked == true).ToList();
                 int n = chosen.Count;
                 save.Visibility = n > 0 ? Visibility.Visible : Visibility.Collapsed;
-                Available(save, n > 0 && !libraryReadOnly, libraryReadOnly ? "音乐库当前为只读" : "请先选择导入项");
+                Available(save, n > 0, "请先选择导入项");
+                message.Foreground = libraryReadOnly && n > 0 ? win.Accent : win.Muted;
+                if (libraryReadOnly && n > 0)
+                {
+                    save.Content = "重新检查音乐库";
+                    message.Text = !checkedLibrary ? ProtectionNotice() : libraryStore.LegacyMismatch
+                        ? "新旧记录仍有冲突，未写入。请保留两份数据，核对备份后再试。"
+                        : "音乐库仍受保护，未写入。请保留原数据，关闭占用文件的程序后重试。";
+                    return;
+                }
                 save.Content = n == 1 && chosen[0].Review.Previous != null ? "确认更新" :
                     n == 1 && chosen[0].Review.Incoming.IsQQAlbum ? $"导入 {chosen[0].Review.Incoming.Songs.Count} 首" : $"导入所选  ({n})";
                 message.Text = selected.Count == 0 ? "音乐库未更改。可以修改链接或重新读取。" :
@@ -181,6 +197,17 @@ internal sealed partial class Widget
                 saving = true;
                 try
                 {
+                    if (libraryReadOnly)
+                    {
+                        win.IsEnabled = false;
+                        message.Text = "正在检查音乐库，已保留你的选择…";
+                        bool ready = await RecheckLibrary();
+                        if (!alive) return;
+                        checkedLibrary = true;
+                        Selection();
+                        if (ready) message.Text = "音乐库可以保存了。请核对已选内容，再确认导入。";
+                        return;
+                    }
                     var chosen = selected.Where(x => x.Toggle.IsChecked == true).Select(x => x.Review).ToList();
                     if (chosen.Count == 0) return;
                     win.IsEnabled = false;
@@ -246,7 +273,9 @@ internal sealed partial class Widget
                                 pair.Children.Add(item);
                             }
                             var tip = win.Label((list.Songs.Count > 3 ? $"另有 {list.Songs.Count - 3} 首。 " : "") +
-                                "优先播放本地文件，其余曲目由 QQ 音乐确认播放权限。", 12, false, true);
+                                (list.Songs.All(song => song.File == null)
+                                    ? "导入无需本地文件，播放权限由 QQ 音乐确认。"
+                                    : "优先播放本地文件，其余曲目由 QQ 音乐确认播放权限。"), 12, false, true);
                             tip.Margin = new Thickness(0, 9, 0, 0);
                             pair.Children.Add(tip);
                         }

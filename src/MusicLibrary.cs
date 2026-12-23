@@ -21,6 +21,7 @@ internal sealed class LibraryStore(string root) : ILibraryStore
     internal int WrittenRows { get; private set; }
     internal bool Migrated { get; private set; }
     internal bool Reconciled { get; private set; }
+    internal bool LegacyMismatch { get; private set; }
 
     internal static MusicLibrary Parse(byte[]? data)
     {
@@ -58,7 +59,7 @@ internal sealed class LibraryStore(string root) : ILibraryStore
     public MusicLibrary Load()
     {
         id = null;
-        Migrated = Reconciled = false;
+        Migrated = Reconciled = LegacyMismatch = false;
         var source = SafeFiles.Read(legacy);
         string digest = SafeFiles.Digest(source);
         var marker = Path.Combine(recovery, "library.migrated");
@@ -73,6 +74,7 @@ internal sealed class LibraryStore(string root) : ILibraryStore
         MusicLibrary? merged = null;
         if (source != null && digest != result.Digest)
         {
+            LegacyMismatch = true;
             // A legacy build may have saved its own recent plays after the first
             // migration. Accept a strictly additive history only when the original
             // fingerprint and complete track order, names, files and rights still agree.
@@ -82,6 +84,7 @@ internal sealed class LibraryStore(string root) : ILibraryStore
                 baseline = SafeFiles.Read(Path.Combine(recovery, "before-rc.library.json"));
             if (baseline == null || SafeFiles.Digest(baseline) != result.Digest) throw Conflict();
             merged = ReconcileLegacy(Parse(baseline), Parse(source), result.Library, result.Version == 2);
+            LegacyMismatch = false;
         }
         SafeFiles.Preserve(marker, System.Text.Encoding.UTF8.GetBytes(result.Id));
         if (result.Version == 1 || merged != null)
@@ -96,6 +99,23 @@ internal sealed class LibraryStore(string root) : ILibraryStore
         id = result.Id;
         generation = result.Generation;
         return result.Library;
+    }
+
+    // Only reconnect to the exact catalog visible in the read-only session.
+    // Never migrate files or replace a changed library behind an open preview.
+    internal bool ReopenUnchanged(MusicLibrary visible)
+    {
+        var result = LibraryDatabase.Read(Database, checkWritable: true);
+        if (result.Version != 2 ||
+            !File.ReadAllBytes(Path.Combine(recovery, "library.migrated")).AsSpan()
+                .SequenceEqual(System.Text.Encoding.UTF8.GetBytes(result.Id)) ||
+            SafeFiles.Digest(SafeFiles.Read(legacy)) != result.Digest ||
+            !LibraryRows.Equivalent(result.Library, visible)) return false;
+        previous = LibraryRows.Capture(result.Library);
+        id = result.Id;
+        generation = result.Generation;
+        LegacyMismatch = false;
+        return true;
     }
 
     static InvalidDataException Conflict() => new("旧版歌单在迁移后发生变化，保留两份数据");
@@ -117,7 +137,8 @@ internal sealed class LibraryStore(string root) : ILibraryStore
         // A v2 queue and new favorites belong exclusively to the current database.
         // Never import queue entries or favorite edits from a divergent legacy file.
         if (legacy.Queue.Count != 0 || (!currentIsV2 && current.Queue.Count != 0) || baseline.Queue.Count != 0 ||
-            legacy.Recent.Count <= baseline.Recent.Count || legacy.Recent.Count > 80 ||
+            legacy.Recent.Count <= baseline.Recent.Count || legacy.Recent.Count > MusicLibrary.RecentLimit ||
+            current.Recent.Count > MusicLibrary.RecentLimit ||
             !baseline.Local.SequenceEqual(legacy.Local) || !baseline.Liked.SequenceEqual(legacy.Liked) ||
             !baseline.Local.SequenceEqual(current.Local) || (!currentIsV2 && !baseline.Liked.SequenceEqual(current.Liked)) ||
             legacy.Lists.Count != baseline.Lists.Count || currentLists.Count != baseline.Lists.Count ||
@@ -136,8 +157,13 @@ internal sealed class LibraryStore(string root) : ILibraryStore
         {
             var known = baseline.Lists.SelectMany(list => list.Songs).Concat(baseline.Local)
                 .Concat(baseline.Liked).Concat(baseline.Recent).Select(song => song with { Art = null }).ToHashSet();
-            if (legacy.Recent.Any(song => !known.Contains(song with { Art = null })) ||
-                baseline.Recent.Any(song => !current.Recent.Any(row => row.Same(song) || SameCatalog(row, song))))
+            if (legacy.Recent.Any(song => !known.Contains(song with { Art = null }))) throw Conflict();
+            // Played() evicts the oldest rows when the window fills. After
+            // validating the original catalog and the entire legacy delta, keep
+            // that full window intact. UpgradeOrReconcile backs up both inputs
+            // and records the new fingerprint even when no rows need changing.
+            if (current.Recent.Count == MusicLibrary.RecentLimit) return current.Copy();
+            if (baseline.Recent.Any(song => !current.Recent.Any(row => row.Same(song) || SameCatalog(row, song))))
                 throw Conflict();
         }
         var result = current.Copy();
@@ -145,8 +171,15 @@ internal sealed class LibraryStore(string root) : ILibraryStore
         else
         {
             foreach (var item in legacy.Recent)
-                if (!result.Recent.Any(x => x.Same(item) || SameCatalog(x, item))) result.Recent.Add(item);
-            if (result.Recent.Count > 80) throw Conflict();
+            {
+                if (result.Recent.Any(x => x.Same(item) || SameCatalog(x, item))) continue;
+                if (result.Recent.Count == MusicLibrary.RecentLimit)
+                {
+                    if (!currentIsV2) throw Conflict();
+                    break;
+                }
+                result.Recent.Add(item);
+            }
         }
         return result;
     }

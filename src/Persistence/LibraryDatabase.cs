@@ -147,10 +147,13 @@ internal static class LibraryDatabase
         tx.Commit();
     }
 
-    internal static (MusicLibrary Library, string Id, long Generation, string Digest, int Version) Read(string file, bool readOnly = false)
+    internal static (MusicLibrary Library, string Id, long Generation, string Digest, int Version) Read(
+        string file, bool readOnly = false, bool checkWritable = false)
     {
         using var db = Open(file, readOnly ? SqliteOpenMode.ReadOnly : SqliteOpenMode.ReadWrite);
-        using var tx = db.BeginTransaction(deferred: true);
+        // A retry must be able to acquire a writer lock. Do not probe by saving a
+        // row or incrementing the generation, even when the library is empty.
+        using var tx = db.BeginTransaction(deferred: !checkWritable);
         using var cmd = db.CreateCommand();
         cmd.Transaction = tx;
         object? Scalar(string sql) { cmd.CommandText = sql; return cmd.ExecuteScalar(); }

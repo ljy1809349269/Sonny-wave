@@ -99,6 +99,7 @@ internal static class HistoryChecks
             "history backups are counted outside clearable cache");
 
         CheckResume(Path.Combine(root, "slots"), current);
+        CheckRollingHistory(Path.Combine(root, "rolling"));
         var folder = Path.Combine(root, "rollback");
         Directory.CreateDirectory(folder);
         string other = Path.Combine(folder, "library.json");
@@ -120,6 +121,93 @@ internal static class HistoryChecks
         var kept = LibraryDatabase.Read(store.Database, true);
         Check(kept.Digest == prior.Digest && prior.Generation == kept.Generation &&
             LibraryRows.Equivalent(kept.Library, prior.Library), "failed history merge rolls back rows, fingerprint and generation");
+    }
+
+    // The legacy client acquired some cover art and four more plays. In the
+    // meantime the SQLite-backed client has played enough songs to evict the
+    // three original entries. No playlist, favorite or file has diverged.
+    internal static MusicLibrary RollingFixture(string root)
+    {
+        Directory.CreateDirectory(root);
+        var songs = Enumerable.Range(1, 100).Select(i => new Song("Track " + i, "Fixture", "Album",
+            i.ToString(), Online: true, Cloud: true)).ToList();
+        var source = new MusicLibrary
+        {
+            Lists = [new MixList(MusicServices.Net, "100", "Test", songs.Count, songs)],
+            Recent = songs.Take(3).ToList()
+        };
+        string file = Path.Combine(root, "library.json");
+        File.WriteAllBytes(file, JsonSerializer.SerializeToUtf8Bytes(source));
+        var store = new LibraryStore(root);
+        var current = store.Load();
+        current.Queue = [songs[44], songs[73], songs[44]];
+        current.Liked = [songs[82]];
+        current.Lists.Insert(0, new MixList(MusicServices.QQ, "900", "Playlist", 1, [new("Sample", "", "", "0012NewSong003")]));
+        foreach (var song in songs.Skip(10).Take(MusicLibrary.RecentLimit)) current.Played(song);
+        store.Save(current);
+        foreach (var song in songs.Skip(3).Take(4)) source.Played(song);
+        source.Lists[0].Songs[12] = songs[12] with { Art = "art" };
+        File.WriteAllBytes(file, JsonSerializer.SerializeToUtf8Bytes(source));
+        return current;
+    }
+
+    static void CheckRollingHistory(string root)
+    {
+        var before = RollingFixture(root);
+        var store = new LibraryStore(root);
+        var db = File.ReadAllBytes(store.Database);
+        var state = LibraryDatabase.Read(store.Database, true);
+        var oldJson = File.ReadAllBytes(Path.Combine(root, "library.json"));
+        var origin = LibraryStore.Parse(File.ReadAllBytes(Path.Combine(root, "Recovery", "library.json")));
+        var legacy = LibraryStore.Parse(oldJson);
+        var merged = store.Load();
+        Check(before.Recent.Count == 80 && !origin.Recent.Intersect(before.Recent).Any() &&
+            store.Reconciled && LibraryRows.Equivalent(merged, before), "a full recent window can roll past every original play");
+        string prefix = Path.Combine(root, "Recovery", "before-history-v2");
+        Check(File.ReadAllBytes(prefix + ".db").SequenceEqual(db) &&
+            File.ReadAllBytes(prefix + ".library.json").SequenceEqual(oldJson), "full history retains both exact sources");
+        var again = new LibraryStore(root);
+        Check(LibraryRows.Equivalent(again.Load(), before) && !again.Reconciled &&
+            LibraryDatabase.Read(store.Database, true).Generation == state.Generation + 1, "one fingerprint update even with no changed songs");
+        var partial = before.Copy();
+        partial.Recent = before.Recent.Take(76).Concat(origin.Recent).ToList();
+        var filled = LibraryStore.ReconcileLegacy(origin, legacy, partial, true);
+        Check(filled.Recent.SequenceEqual(partial.Recent.Append(legacy.Recent[0])), "79 recent plays keep their order and accept only the newest missing play");
+        void Reject(MusicLibrary old, MusicLibrary current, string label)
+        {
+            try { LibraryStore.ReconcileLegacy(origin, old, current, true); throw new Exception("accepted " + label); }
+            catch (InvalidDataException) { Check(true, "still blocked with rolling history: " + label); }
+        }
+        var bad = before.Copy();
+        bad.Recent.RemoveAt(0);
+        Reject(legacy, bad, "missing baseline below the limit");
+        bad = before.Copy();
+        bad.Recent.Add(origin.Recent[0]);
+        Reject(legacy, bad, "over-limit current history");
+        bad = legacy.Copy();
+        bad.Played(new("Unknown", "Fixture", "", "999", Cloud:true));
+        Reject(bad, before, "foreign track");
+        bad = legacy.Copy();
+        bad.Lists[0] = bad.Lists[0] with { Songs = bad.Lists[0].Songs.AsEnumerable().Reverse().ToList() };
+        Reject(bad, before, "reordered catalog");
+        bad = legacy.Copy();
+        bad.Liked.Add(origin.Recent[0]);
+        Reject(bad, before, "changed legacy favorites");
+        Check(!again.ReopenUnchanged(partial), "retry never attaches to a different snapshot");
+        var marker = Path.Combine(root, "Recovery", "library.migrated");
+        var valid = File.ReadAllBytes(marker);
+        File.WriteAllText(marker, "different");
+        Check(!again.ReopenUnchanged(before), "retry cannot silently replace a mismatched migration marker");
+        File.WriteAllBytes(marker, valid);
+        var clean = File.ReadAllBytes(again.Database);
+        using (var locked = LibraryDatabase.Open(again.Database, SqliteOpenMode.ReadWrite))
+        using (locked.BeginTransaction())
+        {
+            try { again.ReopenUnchanged(before); throw new Exception("accepted an occupied database"); }
+            catch (SqliteException e) when (e.SqliteErrorCode is 5 or 6) { Check(true, "retry honors an active writer lock"); }
+        }
+        Check(again.ReopenUnchanged(before) && File.ReadAllBytes(again.Database).SequenceEqual(clean),
+            "retry after unlock acquires write access without changing the database");
     }
 
     static void CheckResume(string root, MusicLibrary queue)

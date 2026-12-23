@@ -188,6 +188,7 @@ internal static class QQImportChecks
 
     public static async Task Run(Widget w)
     {
+        await RollingImport();
         Check(PlaylistLinks.ParseId(new Uri(Album)) == "album:12345" && PlaylistLinks.ParseId(new Uri(Web)) == "album:002ABCDe000001" &&
             PlaylistLinks.ParseId(new Uri(Playlist)) == "12345", "mobile and desktop album keys distinct from playlists");
         Check(PlaylistLinks.Inspect("https://y.qq.com/n/ryqq/songDetail/xyz?albumid=12345").Single().Error?.Contains("单曲") == true &&
@@ -312,5 +313,85 @@ internal static class QQImportChecks
         mixedWin.Close();
         await Endurance(w);
         Check(!w.IsVisible && w.DesktopHandle == IntPtr.Zero && !w.P.Playing, "silent endurance preview leaves the player alone");
+    }
+
+    static async Task RollingImport()
+    {
+        var root = Path.GetFullPath(Path.Combine(".check", "import-history-" + Guid.NewGuid().ToString("N")));
+        var before = HistoryChecks.RollingFixture(root);
+        var store = new LibraryStore(root);
+        var tracks = Enumerable.Range(1, 10).Select(n => new Song("Track " + n, "Fixture", "Sample",
+            "A" + n.ToString("D13"))).ToList();
+        var album = new MixList(MusicServices.QQ, "album:12345", "Sample", tracks.Count, tracks);
+        static async Task Settled(Func<bool> done)
+        {
+            for (int i = 0; i < 300 && !done(); i++) await Task.Delay(20);
+            if (!done()) throw new TimeoutException("waiting for silent import");
+        }
+        async Task<(PanelWindow Window, Form Form)> Review(Widget widget)
+        {
+            var shelf = widget.F.Shelf;
+            shelf.Open = true;
+            var window = widget.BuildImporter(Album, read: (_, _, _) =>
+                Task.FromResult(ImportReview.Compare(shelf.Library.Match(album), shelf.Library)));
+            var form = new Form(window);
+            form.Layout();
+            form.Click("预览专辑");
+            await form.AwaitReview();
+            return (window, form);
+        }
+        var first = new Widget(true, root);
+        try
+        {
+            var (window, form) = await Review(first);
+            bool closed = false;
+            window.Closed += (_, _) => closed = true;
+            Check(!first.F.Shelf.ReadOnly && form.Says("本地匹配 0 首") && form.Says("导入无需本地文件") &&
+                LibraryRows.Equivalent(before, first.F.Shelf.Library), "zero matches and 80 recent plays still permit album import");
+            form.SelectRow("导入 10 首");
+            form.Click("导入 10 首");
+            await Settled(() => closed);
+            Check(first.F.Shelf.List?.Id == album.Id && first.F.Shelf.List.Songs.SequenceEqual(tracks),
+                "confirmed import opens the saved album without playback");
+        }
+        finally { first.Close(); }
+        var saved = new LibraryStore(root).Load();
+        var expected = before.Copy();
+        expected.Lists.Insert(0, album with { Updated = saved.Lists[0].Updated });
+        Check(LibraryRows.Equivalent(saved, expected), "reopen retains the 10 new tracks, previous playlists, favorites, history and queue");
+        var legacyPath = Path.Combine(root, "library.json");
+        var intact = File.ReadAllBytes(legacyPath);
+        var edited = LibraryStore.Parse(intact);
+        edited.Liked.Add(edited.Recent[0]);
+        File.WriteAllBytes(legacyPath, System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(edited));
+        var database = File.ReadAllBytes(store.Database);
+        var blocked = new Widget(true, root);
+        try
+        {
+            var (window, form) = await Review(blocked);
+            bool closed = false;
+            window.Closed += (_, _) => closed = true;
+            Check(blocked.F.Shelf.ReadOnly && form.Says("只读") && !form.Has("确认更新") &&
+                form.Has("重新检查音乐库"), "visible read-only explanation replaces a disabled save button");
+            form.Layout("review-protected");
+            form.Click("重新检查音乐库");
+            await Settled(() => window.IsEnabled);
+            form.Layout();
+            Check(blocked.F.Shelf.ReadOnly && form.Says("仍有冲突") && File.ReadAllBytes(store.Database).SequenceEqual(database),
+                "retry cannot bypass a genuine conflict");
+            File.WriteAllBytes(legacyPath, intact);
+            form.Click("重新检查音乐库");
+            await Settled(() => window.IsEnabled);
+            form.Layout();
+            Check(!blocked.F.Shelf.ReadOnly && !closed && form.All<CheckBox>().Single().IsChecked == true &&
+                form.Has("确认更新") && File.ReadAllBytes(store.Database).SequenceEqual(database),
+                "retry restores the selected action but never saves automatically");
+            form.Click("确认更新");
+            await Settled(() => closed);
+        }
+        finally { blocked.Close(); }
+        var updated = new LibraryStore(root).Load();
+        expected.Lists[0] = album with { Updated = updated.Lists[0].Updated };
+        Check(LibraryRows.Equivalent(expected, updated), "confirmation after retry updates one copy and preserves all other data");
     }
 }

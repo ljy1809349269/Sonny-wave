@@ -4,6 +4,7 @@ namespace SonnyWave;
 
 internal sealed class MusicLibrary
 {
+    internal const int RecentLimit = 80;
     public List<MixList> Lists { get; set; } = [];
     public List<Song> Queue { get; set; } = [];
     public List<Song> Local { get; set; } = [];
@@ -55,6 +56,6 @@ internal sealed class MusicLibrary
     {
         Recent.RemoveAll(x => x.Same(item));
         Recent.Insert(0, item);
-        if (Recent.Count > 80) Recent.RemoveRange(80, Recent.Count - 80);
+        if (Recent.Count > RecentLimit) Recent.RemoveRange(RecentLimit, Recent.Count - RecentLimit);
     }
 }

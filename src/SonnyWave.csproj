@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <Version>1.0.2</Version>
+    <Version>1.0.3</Version>
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
     <EnableSingleFileAnalyzer>true</EnableSingleFileAnalyzer>
     <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
@@ -9,8 +9,8 @@
     <Product>Sonny wave</Product>
     <Company>Sonny wave</Company>
     <Description>Sonny wave 桌面音乐组件</Description>
-    <AssemblyVersion>1.0.2.0</AssemblyVersion>
-    <FileVersion>1.0.2.0</FileVersion>
+    <AssemblyVersion>1.0.3.0</AssemblyVersion>
+    <FileVersion>1.0.3.0</FileVersion>
     <!-- WPF owns per-monitor DPI through the process manifest. -->
     <NoWarn>$(NoWarn);WFAC010;WFO0003</NoWarn>
     <UseWindowsForms>true</UseWindowsForms>

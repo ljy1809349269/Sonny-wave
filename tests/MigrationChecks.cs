@@ -221,7 +221,15 @@ internal static class MigrationChecks
         if (store.Reconciled)
         {
             var legacy = LibraryStore.Parse(File.ReadAllBytes(Path.Combine(folder, "library.json")));
-            Check(legacy.Recent.All(t => migrated.Recent.Any(x => x.Same(t))) && before.Library.Recent.All(t =>
+            if (before.Version == 2 && migrated.Recent.Count == MusicLibrary.RecentLimit &&
+                !migrated.Recent.SequenceEqual(legacy.Recent))
+            {
+                var retained = before.Library.Recent.Concat(legacy.Recent.Where(song =>
+                    !before.Library.Recent.Any(entry => entry.Same(song) || entry == (song with { Art = entry.Art }))))
+                    .Take(MusicLibrary.RecentLimit);
+                Check(migrated.Recent.SequenceEqual(retained), "full recent window preserves current order and only fills free slots");
+            }
+            else Check(legacy.Recent.All(t => migrated.Recent.Any(x => x.Same(t))) && before.Library.Recent.All(t =>
                 migrated.Recent.Any(x => x.Same(t))), $"history union includes both copies, {migrated.Recent.Count} recent");
             string name = before.Version == 1 ? "before-rc" : "before-history-v2";
             Check(File.ReadAllBytes(Path.Combine(folder, "Recovery", name + ".library.json")).SequenceEqual(File.ReadAllBytes(Path.Combine(folder, "library.json"))),

@@ -7,9 +7,9 @@
 <p align="center">在 Windows 桌面上，留一张会转的唱片。</p>
 
 <p align="center">
-  <strong><a href="https://github.com/ljy1809349269/Sonny-wave/releases/download/v1.0.2/Sonny-wave-win-x64.zip">下载免安装版 ZIP</a></strong> ·
-  <a href="https://github.com/ljy1809349269/Sonny-wave/releases/download/v1.0.2/Sonny-wave-win-x64.msi">下载安装版 MSI</a> ·
-  <a href="https://github.com/ljy1809349269/Sonny-wave/releases/tag/v1.0.2">1.0.2 版本说明与校验值</a>
+  <strong><a href="https://github.com/ljy1809349269/Sonny-wave/releases/download/v1.0.3/Sonny-wave-win-x64.zip">下载免安装版 ZIP</a></strong> ·
+  <a href="https://github.com/ljy1809349269/Sonny-wave/releases/download/v1.0.3/Sonny-wave-win-x64.msi">下载安装版 MSI</a> ·
+  <a href="https://github.com/ljy1809349269/Sonny-wave/releases/tag/v1.0.3">1.0.3 版本说明与校验值</a>
 </p>
 
 ![Sonny wave 浅色与深色毛玻璃模式。上排为黑胶唱机，下排为 CD 机](design/preview.png)
@@ -22,18 +22,18 @@ Sonny wave 把本地音乐、在线歌单和播放器控制放在同一个桌面
 
 | 想怎样使用 | 操作 |
 | --- | --- |
-| 先试试看 | 下载 [ZIP 免安装版](https://github.com/ljy1809349269/Sonny-wave/releases/download/v1.0.2/Sonny-wave-win-x64.zip)，完整解压到可写文件夹，双击 `Sonny wave.exe` |
-| 选择安装位置 | 下载 [MSI 安装版](https://github.com/ljy1809349269/Sonny-wave/releases/download/v1.0.2/Sonny-wave-win-x64.msi)，选好安装目录、缓存位置和桌面快捷方式，安装后从开始菜单或桌面打开 |
+| 先试试看 | 下载 [ZIP 免安装版](https://github.com/ljy1809349269/Sonny-wave/releases/download/v1.0.3/Sonny-wave-win-x64.zip)，完整解压到可写文件夹，双击 `Sonny wave.exe` |
+| 选择安装位置 | 下载 [MSI 安装版](https://github.com/ljy1809349269/Sonny-wave/releases/download/v1.0.3/Sonny-wave-win-x64.msi)，选好安装目录、缓存位置和桌面快捷方式，安装后从开始菜单或桌面打开 |
 | 还没准备好音乐 | 先听内置的 48 秒原创片段《Sea Glass》，无需登录 |
 
-请用上方的 Windows 下载链接。GitHub 的 **Code → Download ZIP** 提供源码。当前版本没有数字签名，Windows 可能提示未知发布者。可在[校验文件](https://github.com/ljy1809349269/Sonny-wave/releases/download/v1.0.2/SHA256SUMS.txt)中核对下载内容。
+请用上方的 Windows 下载链接。GitHub 的 **Code → Download ZIP** 提供源码。当前版本没有数字签名，Windows 可能提示未知发布者。可在[校验文件](https://github.com/ljy1809349269/Sonny-wave/releases/download/v1.0.3/SHA256SUMS.txt)中核对下载内容。
 
 ### 安装、升级与卸载
 
 1. 从托盘退出旧版，双击 MSI。默认安装在 `%LOCALAPPDATA%\Sonny wave Player`。点「浏览」选上级文件夹会自动补上程序目录名，也可以直接编辑完整路径。安装目录和缓存目录请分开。
 2. 「创建桌面快捷方式」默认勾选。已有其他同名入口时会尝试使用「Sonny wave (安装版)」。取消勾选后仍可从开始菜单打开。
 3. **安装版升级**直接运行新版 MSI。再次打开同版 MSI，选「卸载…」，默认保留个人数据。取消勾选后还需再次确认。静默卸载始终保留数据。
-4. **免安装版升级**可在「设置 → 关于 → 版本与更新」选新版 ZIP。把同批次的 [SHA256SUMS.txt](https://github.com/ljy1809349269/Sonny-wave/releases/download/v1.0.2/SHA256SUMS.txt) 放在 ZIP 旁。从 1.0.0 的内置更新入口升级时，请先把 ZIP 改名为 `Sonny wave.zip`。从 1.0.1 起可以直接使用下载文件名。
+4. **免安装版升级**可在「设置 → 关于 → 版本与更新」选新版 ZIP。把同批次的 [SHA256SUMS.txt](https://github.com/ljy1809349269/Sonny-wave/releases/download/v1.0.3/SHA256SUMS.txt) 放在 ZIP 旁。从 1.0.0 的内置更新入口升级时，请先把 ZIP 改名为 `Sonny wave.zip`。从 1.0.1 起可以直接使用下载文件名。
 
 <details>
 <summary>查看安装、缓存和卸载界面</summary>
@@ -73,7 +73,7 @@ Sonny wave 把本地音乐、在线歌单和播放器控制放在同一个桌面
 
 **独立播放**
 
-本地歌曲可以离线听。也可以复制网易云音乐或 QQ 音乐的公开歌单链接，回到组件按 <kbd>Ctrl</kbd> + <kbd>V</kbd>，预览后导入。在音乐库里按歌名或拼音首字母搜索，再点 ▶ 切换歌单。
+本地歌曲可以离线听。也可以复制网易云音乐、QQ 音乐的公开歌单链接或 QQ 音乐专辑链接，回到组件按 <kbd>Ctrl</kbd> + <kbd>V</kbd>，预览后导入。在音乐库里按歌名或拼音首字母搜索，再点 ▶ 切换歌单。
 
 **网易云推荐与红心**
 
@@ -86,6 +86,12 @@ Sonny wave 把本地音乐、在线歌单和播放器控制放在同一个桌面
 <br clear="both">
 
 登录和 QQ 音乐网页播放依赖 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。在线歌曲能否播放、试听时长和会员权益由音乐平台及当前账号决定。Sonny wave 是独立开发的桌面组件，与上述平台无官方隶属关系。
+
+### 核对和保存
+
+QQ 音乐专辑预览会列出前三首，点「导入 N 首」保存整张专辑。**本地匹配 0 首也可以导入**，播放权限由 QQ 音乐确认。再次导入同一专辑会显示「确认更新」，不会增加重复的专辑。
+
+若导入页提示音乐库只读，请先保留原数据。解除文件占用后，点「重新检查音乐库」。已勾选的内容会保留，恢复后再确认导入。若出现新旧记录冲突，请保留两份数据，避免覆盖备份。1.0.3 已修复最近播放满 80 首后，部分旧版音乐库被误判为只读的问题。
 
 ## 耳机和媒体键
 

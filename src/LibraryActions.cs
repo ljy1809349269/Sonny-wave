@@ -29,6 +29,24 @@ internal sealed partial class Widget
             Drawer.Status = "音乐库只读，原文件已保留";
         }
     }
+    async Task<bool> RecheckLibrary()
+    {
+        if (!libraryReadOnly || closed || restoringSnapshot || writer != null || transient) return false;
+        var visible = Drawer.Library.Copy();
+        try
+        {
+            if (!await Task.Run(() => libraryStore.ReopenUnchanged(visible)) || closed || restoringSnapshot ||
+                !libraryReadOnly || writer != null || !LibraryRows.Equivalent(Drawer.Library, visible)) return false;
+        }
+        catch (Exception) { return false; }
+        writer = new LibraryWriter(libraryStore, visible);
+        Drawer.ReadOnly = false;
+        Drawer.Status = "";
+        Drawer.Revision++;
+        NotifyFolderState();
+        Wake();
+        return true;
+    }
     async Task ChangeLibrary(Action<MusicLibrary> change)
     {
         if (libraryReadOnly || closed || restoringSnapshot) throw new IOException("音乐库只读");
