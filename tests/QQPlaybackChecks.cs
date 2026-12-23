@@ -31,6 +31,7 @@ internal static class QQPlaybackChecks
         internal string Track = "";
         internal double Time, Level;
         internal TaskCompletionSource<bool>? Hold;
+        internal TaskCompletionSource<QQPageState>? PauseAck;
         public bool Muted { get; set; } = true;
         public Task Navigate(string address, CancellationToken ct)
         {
@@ -50,6 +51,7 @@ internal static class QQPlaybackChecks
                 Playing = Signed && !Trial;
             }
             if (action == "play") Playing = Signed && !Trial;
+            if (action == "pause" && PauseAck != null) return PauseAck.Task;
             if (action == "pause") { Playing = false; Paused = true; }
             if (action == "seek") Time = value * 200;
             if (action == "volume") Level = value;

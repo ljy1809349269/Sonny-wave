@@ -8,7 +8,7 @@ using SonnyWave;
 
 internal static partial class ReleaseGates
 {
-    sealed class SwitchableProvider : ITrackProvider
+    internal sealed class SwitchableProvider : ITrackProvider
     {
         internal int Requests;
         internal bool Offline, Allow;

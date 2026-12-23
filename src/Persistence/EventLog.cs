@@ -7,7 +7,8 @@ internal enum AppEvent
 {
     LibraryMigrated, LibraryReadOnly, LibraryWriteFailed, SettingsReadOnly, SettingsWriteFailed,
     DesktopUnavailable, CacheCleanupFailed, ImportFailed, PlaybackFailed, LinkLost, AccountRefreshFailed,
-    OutputChanged, OutputUnavailable, SessionResumed, DesktopAttached, LinkConnected, SyncFailed, AppStarted, AppClosed
+    OutputChanged, OutputUnavailable, SessionResumed, DesktopAttached, LinkConnected, SyncFailed, AppStarted, AppClosed,
+    MediaControlsUnavailable
 }
 
 internal sealed class EventLog(string root)

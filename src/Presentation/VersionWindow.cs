@@ -149,9 +149,9 @@ internal sealed partial class Widget
                     return item;
                 }
                 var changes = view.Card(Column(view.Label("版本记录",16,true),
-                    Note("自定义安装","选择程序目录和桌面快捷方式。卸载默认保留个人数据。"),
-                    Note("缓存位置","在「存储与缓存」中更改。退出并重新打开播放器后生效。"),
-                    Note("歌单与设置","安装版和免安装版共用本机数据，可在「存储与缓存」中导出备份。")));
+                    Note("耳机与媒体键","独立播放时可用耳机或键盘暂停、继续和切歌，无需点回组件。"),
+                    Note("后台播放","嵌入桌面或藏到托盘后仍能控制。联动时由外部播放器接收按键。"),
+                    Note("安装与缓存","可选安装目录和桌面入口。在「存储与缓存」中更改缓存位置。")));
                 if (managed)
                     view.Page(edition,changes,view.Card(view.Pair("通过安装包更新","退出播放器后打开新版 MSI。再次打开当前 MSI 可修复或卸载，卸载时可选择是否保留歌单和设置。")));
                 else

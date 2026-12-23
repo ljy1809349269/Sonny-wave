@@ -355,13 +355,14 @@ internal sealed partial class IndependentPlayback : ITransport, IDisposable
         Changed?.Invoke();
     }
 
-    public async Task Skip(int direction)
+    public Task Skip(int direction) => Skip(direction, interactive: true);
+    internal async Task Skip(int direction, bool interactive)
     {
         if (WaitingForRights) { Feedback?.Invoke("请登录网易云或刷新歌曲权限"); return; }
         if (Queue != null)
         {
             int next = Queue.Following(direction, Shuffle);
-            await Play(Queue, next, direction);
+            await Play(Queue, next, direction, interactive);
             return;
         }
         if (Files.Count == 0) { Feedback?.Invoke("拖入歌曲或双击唱片打开音乐"); return; }

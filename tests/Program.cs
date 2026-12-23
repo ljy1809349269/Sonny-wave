@@ -287,6 +287,8 @@ class Program
         if (args.SequenceEqual(["--quiet-panel"])) return DesktopChecks.Run(check: ImportChecks.QuietPanel);
         if (args.SequenceEqual(["--quiet-settings"])) return DesktopChecks.Run(check: QuietChecks.Settings);
         if (args.SequenceEqual(["--setup-storage"])) return DesktopChecks.Run(check: SetupStorageChecks.Run);
+        if (args.SequenceEqual(["--media-buttons"])) return DesktopChecks.Run(check: MediaButtonChecks.Local);
+        if (args.SequenceEqual(["--media-session"])) return DesktopChecks.Run(check: MediaButtonChecks.WindowsSession);
         if (args.SequenceEqual(["--quiet-visual"])) return DesktopChecks.Run(check: w =>
         {
             ExperienceChecks.RenderOnly();

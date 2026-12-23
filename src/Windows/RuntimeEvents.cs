@@ -41,6 +41,7 @@ internal sealed partial class Widget
     readonly DispatcherTimer outputSettle = new() { Interval = TimeSpan.FromMilliseconds(630) };
     void RuntimeStart()
     {
+        EnableMediaButtons();
         maintenance.Tick += (_, _) => _ = MaintainCache();
         maintenance.Start();
         outputChanges = new(() => PostToUi(ScheduleOutput));
@@ -82,6 +83,7 @@ internal sealed partial class Widget
         if (wake)
         {
             if (!test) events.Record(AppEvent.SessionResumed);
+            mediaButtons?.Reconnect();
             hostRecovery.Reset();
             CheckHost();
             CheckAccount(reconnect: true);

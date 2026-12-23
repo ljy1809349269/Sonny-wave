@@ -33,7 +33,7 @@ try {
     if ((& $wix --version) -notlike '4.0.6*') { throw 'Unexpected WiX build.' }
     $setup = Join-Path $sandbox 'setup'
     & (Join-Path $PSScriptRoot 'packaging\BuildSetup.ps1') -OutputDirectory $setup -ProbeSource (Join-Path $PSScriptRoot 'packaging\SetupChecks.cs')
-    & (Join-Path $setup 'SetupProbe.exe') (Join-Path $sandbox 'setup-checks')
+    & (Join-Path $setup 'SetupProbe.exe') (Join-Path $sandbox 'setup-checks') $short
     if ($LASTEXITCODE) { throw 'Setup dialog or shortcut checks failed.' }
     $actions = Join-Path $setup 'SonnySetup.CA.dll'
     & $wix build packaging/SonnyWave.wxs -arch x64 -culture zh-CN -ext $ui -d "ProductVersion=$short" -d "Payload=$payload" -d "SetupActions=$actions" -pdbtype none -intermediateFolder (Join-Path $sandbox 'wix') -o $installer

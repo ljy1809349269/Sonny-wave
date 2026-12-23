@@ -97,7 +97,7 @@ internal sealed partial class Widget
                 foreach (var session in all)
                 {
                     var id = session.SourceAppUserModelId;
-                    if (MediaSourceInfo.Identify(id) != MusicApp.Other) continue;
+                    if (MediaButtons.IsThisPlayer(id) || MediaSourceInfo.Identify(id) != MusicApp.Other) continue;
                     if (!divided) { menu.Divide(sessions); divided = true; }
                     var name = Path.GetFileNameWithoutExtension(id);
                     menu.Add(sessions, string.IsNullOrWhiteSpace(name) ? "其他播放器" : name, () => Attach(session, true), check: P.SourceId == id);

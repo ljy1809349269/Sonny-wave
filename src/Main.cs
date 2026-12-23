@@ -98,6 +98,7 @@ internal sealed partial class Widget : Window
         Loaded += (_, _) => { if (testing) { F.Wallpaper = Disc.Wallpaper(); Backdrop(); } };
         shellCheck.Tick += (_, _) =>
         {
+            mediaButtons?.RetryIfNeeded();
             CheckHost(); CheckVisibility(); Diagnostics.SampleResources();
             if (shown && Drawer.Open && P.Access.Hearts.Due) _ = RefreshHearts();
         };
@@ -117,6 +118,7 @@ internal sealed partial class Widget : Window
         Closed += (_, _) =>
         {
             closed = true;
+            mediaButtons?.Dispose();
             if (activeMenu != null) activeMenu.IsOpen = false;
             if (!test) RuntimeStop();
             autoUpdate.Stop(); accountCheck.Stop(); gestureSave.Stop(); shellCheck.Stop(); persist.Stop(); monitor.Stop();
@@ -299,6 +301,7 @@ internal sealed partial class Widget : Window
     }
     IntPtr HitTest(IntPtr hwnd, int msg, IntPtr wp, IntPtr lp, ref bool handled)
     {
+        if (msg == 0x0319 && mediaButtons?.AppCommand(lp) == true) { handled = true; return 1; }
         if (desktop != null && msg == 0x7B) { handled = true; return 0; }
         if (msg == 0x84 && F.IsLoaded && !F.IsMouseCaptured && F.ActualWidth > 0)
         {
@@ -364,6 +367,7 @@ internal sealed partial class Widget : Window
     internal void Sync()
     {
         if (closed) return;
+        mediaButtons?.Refresh();
         UpdateTimers();
         var state = P.Status.State;
         if (state != previousState && state == TransportState.Failed)

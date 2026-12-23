@@ -73,14 +73,15 @@ internal static class SetupChecks
     {
         try
         {
-            string root=Path.GetFullPath(args.Single());
+            if (args.Length!=2 || !Version.TryParse(args[1],out _)) throw new ArgumentException("Expected path and product version");
+            string root=Path.GetFullPath(args[0]);
             if (Directory.Exists(root) || !LocalFolders.Within(root,Path.GetFullPath(".check"))) throw new InvalidOperationException();
             Directory.CreateDirectory(root);
             string home=Path.Combine(root,"personal"), desktop=Path.Combine(root,"desktop");
             string program=Path.Combine(root,"安装 位置"),cache=Path.Combine(root,"缓存 位置");
             Directory.CreateDirectory(desktop);
             SetupModel Model(bool installed=false,bool removing=false) =>
-                new SetupModel(home,desktop,program,installed ? program : "","", "1.0.1",installed,removing);
+                new SetupModel(home,desktop,program,installed ? program : "","",args[1],installed,removing);
             var model = Model();
             var view=new SetupWindow(model,(title,value)=>title.Contains("缓存") ? cache : program,()=>false);
             var dir=Find<TextBox>(view,"InstallFolder");

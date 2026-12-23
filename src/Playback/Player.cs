@@ -82,6 +82,12 @@ internal sealed partial class Player : IDisposable
     }
     internal Task Seek(double fraction) { CommandVersion++; return Current.Seek(fraction); }
     internal Task Skip(int direction) { CommandVersion++; return Current.Skip(direction); }
+    internal Task SkipFromDevice(int direction)
+    {
+        if (Linked) return Task.CompletedTask;
+        CommandVersion++;
+        return local.Skip(direction, interactive: false);
+    }
 
     internal List<string> Files { get => local.Files; set => local.Files = value; }
     internal int Index { get => local.Index; set => local.Index = value; }
