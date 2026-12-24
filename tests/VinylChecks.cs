@@ -90,7 +90,7 @@ internal static class VinylChecks
             f.Measure(size); f.Arrange(new Rect(size)); f.UpdateLayout();
             var before = original;
             int cycleFrame = 0;
-            void Frame(bool over)
+            void Frame(VinylHover over)
             {
                 w.AdvancePanels(1d/120,over);
                 var host = new Rect(w.Left,w.Top,w.Width,w.Height);
@@ -163,7 +163,7 @@ internal static class VinylChecks
             {
                 bool expanded = d.Info != null;
                 var cursor = new Point(Math.Round((origin.X + p.X*zoom)*dpi),Math.Round((origin.Y + p.Y*zoom)*dpi));
-                bool hover = f.VinylHoverAt(cursor,origin,dpi,zoom,routed);
+                var hover = f.VinylHoverAt(cursor,origin,dpi,zoom,routed);
                 d.Step(1d/hz,hover,false,off);
                 changed = expanded != (d.Open || d.Amount > 0);
                 if (changed) d.Fit(area,f.Shelf);
@@ -235,12 +235,12 @@ internal static class VinylChecks
             for(int n=0;n<rate*2.6;n++)
             {
                 double time=n/rate;
-                bool over=time < .69 || time is >= .96 and < 1.61;
+                bool over=time < .69 || time is >= .81 and < 1.61;
                 f.Dock.Step(1/rate,over,false,false);
                 if (f.Dock.Info==null && f.Dock.Open) f.Dock.Fit(rect,s);
                 double phase=f.Dock.Amount;
                 Require(Math.Abs(phase-previous) <= 1/rate/.167 + .0001,"jumped timeline");
-                if (time >= .96 && phase < 1 && phase > previous) reversals++;
+                if (time >= .81 && phase < 1 && phase > previous) reversals++;
                 previous=phase;
                 if (!f.CardVisible) continue;
                 var card = f.Card!.Value;
@@ -424,10 +424,12 @@ internal static class VinylChecks
         Require(prev == 1 && !w.Frames.Transition && !s.Open, "idle did not open into song card");
         var corner = new Point(.1,.1);
         Require(!f.ContainsSurface(corner) && VisualTreeHelper.HitTest(f,corner) == null, "transparent margin");
-        Advance(w,false,9); Advance(w,true,3);
+        var gap = new Point(124,124) + f.Pose.Direction * 114;
+        for (int i=0;i<9;i++) HoverResponseChecks.Tick(w,gap,1d/60);
+        Advance(w,true,3);
         Require(f.Dock.Amount == 1, "lost while crossing gap");
-        Advance(w,false,15);
-        Require(!f.Dock.Open && f.Dock.Amount is > 0 and < 1, "close after grace period");
+        Advance(w,false,6);
+        Require(!f.Dock.Open && f.Dock.Amount is > 0 and < 1, "clear exit did not withdraw");
         prev = f.Dock.Amount;
         w.AdvancePanels(.005, true);
         Require(Math.Abs(f.Dock.Amount - prev) < .09, "rapid reversal snapped");

@@ -143,13 +143,14 @@ internal sealed class AudioOutput(Action<Action> post, Func<IWavePlayer>? create
     OutputPort? port;
     Meter? meter;
     Timer? check;
+    double? pausedAt;
     long releaseAt;
     bool disposed;
     internal Action<Exception?>? Ended;
     internal bool Loaded => track != null;
     internal bool Playing => meter != null && port?.State == PlaybackState.Playing;
     internal float[]? Bands => meter?.Bins;
-    internal double Seconds => track?.CurrentTime.TotalSeconds ?? 0;
+    internal double Seconds => pausedAt ?? track?.CurrentTime.TotalSeconds ?? 0;
     internal double Duration => track?.TotalTime.TotalSeconds ?? 0;
     internal float Volume { get; private set; } = .45f;
     internal bool Muted { get; private set; }
@@ -170,12 +171,18 @@ internal sealed class AudioOutput(Action<Action> post, Func<IWavePlayer>? create
     }
     internal void Seek(double seconds)
     {
-        if (track != null) track.CurrentTime = TimeSpan.FromSeconds(seconds);
+        if (track == null) return;
+        track.CurrentTime = TimeSpan.FromSeconds(seconds);
+        if (pausedAt.HasValue) pausedAt = track.CurrentTime.TotalSeconds;
     }
 
     internal void Pause()
     {
         port?.Pause();
+        // A pending device read can still move the decoder after Pause.
+        // Keep the displayed playhead stable without blocking the UI or
+        // flushing those queued samples. An explicit seek can still move it.
+        pausedAt ??= track?.CurrentTime.TotalSeconds;
         check?.Change(Timeout.Infinite, Timeout.Infinite);
     }
 
@@ -198,6 +205,7 @@ internal sealed class AudioOutput(Action<Action> post, Func<IWavePlayer>? create
                 meter = next;
             }
             port!.Play(meter);
+            pausedAt = null;
             Schedule(StallMs);
         }
         catch { ClosePort(); throw; }
@@ -264,6 +272,7 @@ internal sealed class AudioOutput(Action<Action> post, Func<IWavePlayer>? create
     internal void Reset()
     {
         var previous = track;
+        pausedAt = null;
         track = null;
         if (meter != null) { meter = null; Retire(); }
         try { previous?.Dispose(); } catch { }

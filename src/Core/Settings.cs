@@ -37,6 +37,17 @@ internal sealed class Settings
     public bool Shuffle { get; set; }
     public int CacheThresholdMB { get; set; }
     public bool RememberNetEase { get; set; }
+    // Remembering a choice is not evidence of a valid website session.
+    // Existing remembered profiles still get their normal first restore.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool NetEaseSignInRequired { get; set; }
+    internal bool CanRestoreNetEase => RememberNetEase && !NetEaseSignInRequired;
+    internal void SetNetEasePreference(bool remember, bool verified)
+    {
+        RememberNetEase = remember;
+        NetEaseSignInRequired = remember && !verified;
+    }
+    internal void EndNetEaseSession(bool expired) => SetNetEasePreference(expired && RememberNetEase, verified: false);
     public bool RememberQQ { get; set; }
     public int QueueIndex { get; set; }
     public bool QueueCleared { get; set; }

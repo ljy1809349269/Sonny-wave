@@ -149,9 +149,9 @@ internal sealed partial class Widget
                     return item;
                 }
                 var changes = view.Card(Column(view.Label("版本记录",16,true),
-                    Note("歌单与专辑","修复最近播放满 80 首后，部分旧版音乐库无法导入的问题。"),
-                    Note("只读保护","导入页会说明无法保存的原因。解除文件占用后可直接重新检查。"),
-                    Note("耳机与媒体键","独立播放时可用耳机或键盘暂停、继续和切歌，无需点回组件。")));
+                    Note("悬停黑胶与按键","播放键响应更快。移开后及时收起，折返时从当前位置接着展开。"),
+                    Note("暂停进度","暂停后进度保持不变，仍可拖动进度条。"),
+                    Note("网易云登录","登录失效后保留「记住登录」的勾选，需要重新扫码才能使用账号。")));
                 if (managed)
                     view.Page(edition,changes,view.Card(view.Pair("通过安装包更新","退出播放器后打开新版 MSI。再次打开当前 MSI 可修复或卸载，卸载时可选择是否保留歌单和设置。")));
                 else

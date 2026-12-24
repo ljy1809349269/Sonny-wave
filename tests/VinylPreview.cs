@@ -39,6 +39,67 @@ internal static class VinylPreview
         using var output = File.Create(Path.Combine(".check",name+".png"));
         png.Save(output);
     }
+    // Two builds can render the same physical pointer path for a side-by-side
+    // review. Draw a synthetic cursor, never capture the desktop or send input.
+    internal static System.Threading.Tasks.Task Response(Widget w)
+    {
+        const int hz = 60, width = 640, height = 448;
+        string version = typeof(Widget).Assembly.GetName().Version!.ToString(3);
+        var folder = Directory.CreateDirectory(Path.Combine(".check","hover",version)).FullName;
+        var f = w.F;
+        w.SetLayout(PlayerLayout.HoverVinyl);
+        f.Dark = false;
+        f.Motion.Static(false,false,false,0);
+        f.NoticeLife = f.VolumeLife = 0;
+        f.Dock.Reset(f.Shelf);
+        f.Dock.Fit(Area(VinylSide.Right),f.Shelf);
+        var times = new System.Collections.Generic.List<double>();
+        Point start = new(120,-27), over = new(120,49), play = f.Dock.CardSlot!.Value.Place(f.Target(UiKey.Play).Center);
+        (int Frame, Point P)[] path = [(0,start), (16,start), (26,over), (57,over),
+            (64,new(217,124)), (69,new(239,124)), (82,play), (102,play), (115,new(580,-28)),
+            (131,new(580,-28)), (145,start), (153,start), (159,over), (162,over),
+            (167,start), (190,start), (195,over), (218,over), (224,start), (231,start),
+            (236,over), (264,over), (270,start), (301,start)];
+        var pointer = Geometry.Parse("M0,0 L0,21 L5,16 L9,25 L13,23 L9,14 L17,14 Z");
+        var edge = new Pen(new SolidColorBrush(Color.FromRgb(18,30,47)),2.2){LineJoin=PenLineJoin.Round};
+        var bg = new LinearGradientBrush(Color.FromRgb(22,37,62),Color.FromRgb(44,82,111),70);
+        var light = new SolidColorBrush(Color.FromRgb(165,205,237));
+        var font = new Typeface(new FontFamily("Microsoft YaHei UI"),FontStyles.Normal,FontWeights.SemiBold,FontStretches.Normal);
+        FormattedText Label(string text, int size, Brush brush) => new(text,System.Globalization.CultureInfo.InvariantCulture,
+            FlowDirection.LeftToRight,font,size,brush,1);
+        for(int frame = 0; frame < path[^1].Frame; frame++)
+        {
+            var i = Array.FindIndex(path, point => point.Frame > frame);
+            var a = path[i-1]; var b = path[i];
+            var p = a.P + (b.P - a.P) * SonnyWave.Motion.Smooth((double)(frame-a.Frame)/(b.Frame-a.Frame));
+            HoverResponseChecks.Tick(w, p, 1d/hz);
+            f.Hover = w.Hit(p);
+            f.AdvanceFeedback(1d/hz,false);
+            var scene = new DrawingVisual();
+            using(var dc = scene.RenderOpen())
+            {
+                dc.DrawRectangle(bg,null,new Rect(0,0,width,height));
+                dc.DrawText(Label("Sonny wave",19,light),new Point(28,24));
+                var tag = Label("v"+version,22,Brushes.White);
+                dc.DrawText(tag,new Point(610-tag.Width,21));
+                var timestamp = System.Diagnostics.Stopwatch.GetTimestamp();
+                Paint(dc,f,new Point(141,228));
+                if (frame > 10 && f.Dock.Amount is > 0 and < 1)
+                    times.Add(System.Diagnostics.Stopwatch.GetElapsedTime(timestamp).TotalMilliseconds);
+                dc.PushTransform(new TranslateTransform(17+p.X,104+p.Y));
+                dc.DrawGeometry(Brushes.White,edge,pointer);
+                dc.Pop();
+                var caption = Label(frame < 144 ? "移入、跨过间隙、移开" : frame < 185 ? "展开途中移开" : "移开后快速折返",18,Brushes.White);
+                dc.DrawText(caption,new Point(28,382));
+                dc.DrawLine(new Pen(light,2),new Point(29,422),new Point(611,422));
+                dc.DrawEllipse(Brushes.White,null,new Point(29+582d*frame/300,422),4,4);
+            }
+            Save(scene,width,height,Path.Combine(folder,$"{frame:D3}"));
+        }
+        times.Sort();
+        Console.WriteLine($"Offscreen WPF render only: n={times.Count}, median={times[times.Count/2]:F2} ms p95={times[(int)(times.Count*.95)]:F2} ms");
+        return System.Threading.Tasks.Task.CompletedTask;
+    }
     internal static async System.Threading.Tasks.Task Motion(Widget w)
     {
         const int width = 640, height = 280, frames = 180;
@@ -72,7 +133,8 @@ internal static class VinylPreview
                 f.Dock.Step(.02,hovered,false,false);
                 if (f.Dock.Info == null && f.Dock.Open || f.Dock.Info != null && f.Dock.Amount == 0)
                     f.Dock.Fit(Area(VinylSide.Right),f.Shelf);
-                f.Heat[4] += ((hovered ? 1 : 0) - f.Heat[4]) * (1 - Math.Exp(-.02 / .07));
+                f.Hover = hovered ? UiKey.Disc : UiKey.Outside;
+                f.AdvanceFeedback(.02,false);
                 f.Motion.Step(.02,false,false,true,w.P.Bands,(17+i*.02)/48);
                 if (!w.P.Muted || !w.P.Playing || w.P.Volume != 0 ||
                     Math.Abs((f.Motion.Angle-last+360)%360 - 4) > .001)

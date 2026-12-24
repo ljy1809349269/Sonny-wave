@@ -44,7 +44,7 @@ internal sealed partial class Face : FrameworkElement
     };
     static readonly Typeface Normal = new("Segoe UI");
     static readonly Typeface Bold = new(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
-    readonly Dictionary<(string, int, bool, int), FormattedText> words = new();
+    readonly Dictionary<(string, int, bool, int, double), FormattedText> words = new();
     readonly Dictionary<uint, SolidColorBrush> shades = new();
     readonly LinearGradientBrush gloss = new(new GradientStopCollection
     {
@@ -113,11 +113,12 @@ internal sealed partial class Face : FrameworkElement
     }
     void Text(DrawingContext dc, string value, double x, double y, int size, Brush color, int width, bool bold = false, double centerHeight = 0)
     {
-        var key = (value, size, bold, width);
+        double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+        var key = (value, size, bold, width, dpi);
         if (!words.TryGetValue(key, out var text))
         {
             if (words.Count > 96) words.Clear();
-            text = new FormattedText(value, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, bold ? Bold : Normal, size, color, VisualTreeHelper.GetDpi(this).PixelsPerDip)
+            text = new FormattedText(value, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, bold ? Bold : Normal, size, color, dpi)
             {
                 MaxLineCount = 1,
                 MaxTextWidth = width,

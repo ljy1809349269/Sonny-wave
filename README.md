@@ -7,9 +7,9 @@
 <p align="center">在 Windows 桌面上，留一张会转的唱片。</p>
 
 <p align="center">
-  <strong><a href="https://github.com/ljy1809349269/Sonny-wave/releases/download/v1.0.3/Sonny-wave-win-x64.zip">下载免安装版 ZIP</a></strong> ·
-  <a href="https://github.com/ljy1809349269/Sonny-wave/releases/download/v1.0.3/Sonny-wave-win-x64.msi">下载安装版 MSI</a> ·
-  <a href="https://github.com/ljy1809349269/Sonny-wave/releases/tag/v1.0.3">1.0.3 版本说明与校验值</a>
+  <strong><a href="https://github.com/ljy1809349269/Sonny-wave/releases/download/v1.0.4/Sonny-wave-win-x64.zip">下载免安装版 ZIP</a></strong> ·
+  <a href="https://github.com/ljy1809349269/Sonny-wave/releases/download/v1.0.4/Sonny-wave-win-x64.msi">下载安装版 MSI</a> ·
+  <a href="https://github.com/ljy1809349269/Sonny-wave/releases/tag/v1.0.4">1.0.4 版本说明与校验值</a>
 </p>
 
 ![Sonny wave 浅色与深色毛玻璃模式。上排为黑胶唱机，下排为 CD 机](design/preview.png)
@@ -22,18 +22,18 @@ Sonny wave 把本地音乐、在线歌单和播放器控制放在同一个桌面
 
 | 想怎样使用 | 操作 |
 | --- | --- |
-| 先试试看 | 下载 [ZIP 免安装版](https://github.com/ljy1809349269/Sonny-wave/releases/download/v1.0.3/Sonny-wave-win-x64.zip)，完整解压到可写文件夹，双击 `Sonny wave.exe` |
-| 选择安装位置 | 下载 [MSI 安装版](https://github.com/ljy1809349269/Sonny-wave/releases/download/v1.0.3/Sonny-wave-win-x64.msi)，选好安装目录、缓存位置和桌面快捷方式，安装后从开始菜单或桌面打开 |
+| 先试试看 | 下载 [ZIP 免安装版](https://github.com/ljy1809349269/Sonny-wave/releases/download/v1.0.4/Sonny-wave-win-x64.zip)，完整解压到可写文件夹，双击 `Sonny wave.exe` |
+| 选择安装位置 | 下载 [MSI 安装版](https://github.com/ljy1809349269/Sonny-wave/releases/download/v1.0.4/Sonny-wave-win-x64.msi)，选好安装目录、缓存位置和桌面快捷方式，安装后从开始菜单或桌面打开 |
 | 还没准备好音乐 | 先听内置的 48 秒原创片段《Sea Glass》，无需登录 |
 
-请用上方的 Windows 下载链接。GitHub 的 **Code → Download ZIP** 提供源码。当前版本没有数字签名，Windows 可能提示未知发布者。可在[校验文件](https://github.com/ljy1809349269/Sonny-wave/releases/download/v1.0.3/SHA256SUMS.txt)中核对下载内容。
+请用上方的 Windows 下载链接。GitHub 的 **Code → Download ZIP** 提供源码。当前版本没有数字签名，Windows 可能提示未知发布者。可在[校验文件](https://github.com/ljy1809349269/Sonny-wave/releases/download/v1.0.4/SHA256SUMS.txt)中核对下载内容。
 
 ### 安装、升级与卸载
 
 1. 从托盘退出旧版，双击 MSI。默认安装在 `%LOCALAPPDATA%\Sonny wave Player`。点「浏览」选上级文件夹会自动补上程序目录名，也可以直接编辑完整路径。安装目录和缓存目录请分开。
 2. 「创建桌面快捷方式」默认勾选。已有其他同名入口时会尝试使用「Sonny wave (安装版)」。取消勾选后仍可从开始菜单打开。
 3. **安装版升级**直接运行新版 MSI。再次打开同版 MSI，选「卸载…」，默认保留个人数据。取消勾选后还需再次确认。静默卸载始终保留数据。
-4. **免安装版升级**可在「设置 → 关于 → 版本与更新」选新版 ZIP。把同批次的 [SHA256SUMS.txt](https://github.com/ljy1809349269/Sonny-wave/releases/download/v1.0.3/SHA256SUMS.txt) 放在 ZIP 旁。从 1.0.0 的内置更新入口升级时，请先把 ZIP 改名为 `Sonny wave.zip`。从 1.0.1 起可以直接使用下载文件名。
+4. **免安装版升级**可在「设置 → 关于 → 版本与更新」选新版 ZIP。把同批次的 [SHA256SUMS.txt](https://github.com/ljy1809349269/Sonny-wave/releases/download/v1.0.4/SHA256SUMS.txt) 放在 ZIP 旁。从 1.0.0 的内置更新入口升级时，请先把 ZIP 改名为 `Sonny wave.zip`。从 1.0.1 起可以直接使用下载文件名。
 
 <details>
 <summary>查看安装、缓存和卸载界面</summary>
@@ -53,6 +53,10 @@ Sonny wave 把本地音乐、在线歌单和播放器控制放在同一个桌面
 <p align="center">
   <img src="design/hover-vinyl.gif" width="640" alt="黑胶悬停演示，歌曲信息和控制键展开后收回">
 </p>
+
+**1.0.4** 缩短了歌名和播放键出现前的等待。鼠标移开后卡片及时收回，途中移回来就从当前位置重新展开。指针跨过唱片与卡片的空隙时，卡片会短暂保留。播放和切歌按键的悬停反馈也更快了，暂停时进度条会停在当前位置。网易云登录到期后保留「记住登录」的勾选，需要本人重新扫码才能继续使用账号。
+
+[观看 15 秒的悬停对比视频](design/hover-response.mp4) · 同一条模拟鼠标轨迹，先原速，再半速。
 
 右键唱片，选择 **组件形态 → 悬停黑胶**。移上去就能看歌名、切歌或打开队列。靠近屏幕边缘时，面板会朝有空间的一侧展开。想让唱片常驻桌面，在 **桌面与位置** 里启用嵌入桌面，按下 <kbd>Win</kbd> + <kbd>D</kbd> 也能看见它。
 

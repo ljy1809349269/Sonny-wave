@@ -22,6 +22,7 @@ internal sealed partial class Widget
             // Local account state, visibility of personal information and unknown
             // extension fields are never replaced by an imported archive.
             prefs.RememberNetEase = S.RememberNetEase;
+            prefs.NetEaseSignInRequired = S.NetEaseSignInRequired;
             prefs.RememberQQ = S.RememberQQ;
             prefs.ShowAccountInfo = S.ShowAccountInfo;
             prefs.DiagnosticsEnabled = S.DiagnosticsEnabled;
@@ -66,7 +67,8 @@ internal sealed partial class Widget
         var defaults = new Settings
         {
             Files = S.Files, Index = S.Index, Time = S.Time, CloudSong = S.CloudSong, QueueIndex = S.QueueIndex,
-            QueueTime = S.QueueTime, QueueCleared = S.QueueCleared, RememberNetEase = S.RememberNetEase, RememberQQ = S.RememberQQ,
+            QueueTime = S.QueueTime, QueueCleared = S.QueueCleared, RememberNetEase = S.RememberNetEase,
+            NetEaseSignInRequired = S.NetEaseSignInRequired, RememberQQ = S.RememberQQ,
             Guided = true, Additional = S.Additional
         };
         // Never unmute a currently muted track or make it louder during a reset.

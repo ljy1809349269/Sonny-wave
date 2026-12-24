@@ -134,12 +134,19 @@ internal sealed partial class Widget : Window
             try { writer?.Finish().GetAwaiter().GetResult(); backupJob?.GetAwaiter().GetResult(); }
             catch (Exception) { events.Record(AppEvent.LibraryWriteFailed); }
         };
-        F.MouseEnter += (_, _) => { occluded = false; if (F.VinylMode) Frames.Transition = true; Wake(); };
+        F.MouseEnter += (_, _) =>
+        {
+            occluded = false;
+            if (F.VinylMode) Frames.Transition = true;
+            if (F.Layout == PlayerLayout.Disc) Frames.Feedback = true;
+            Wake();
+        };
         Deactivated += (_, _) => { if (Drawer.CancelConfirmation()) Wake(); };
         F.MouseMove += MoveOver; F.MouseLeftButtonDown += Press; F.MouseLeftButtonUp += Lift;
         F.MouseLeave += (_, _) =>
         {
             if (F.VinylMode) Frames.Transition = true;
+            if (F.Layout == PlayerLayout.Disc || (uint)F.Hover < F.Heat.Length) Frames.Feedback = true;
             if (drag is not { Held: true }) DropHover();
             if (!F.IsMouseCaptured && F.Down != UiKey.Outside) CancelPress();
             Wake();
@@ -258,7 +265,7 @@ internal sealed partial class Widget : Window
         }
         if (Environment.GetCommandLineArgs().Contains("--settings")) _ = Dispatcher.InvokeAsync(() => ShowPreferences(playbackTab: true));
         checkMemberAudio = Environment.GetCommandLineArgs().Contains("--netease-login");
-        if (checkMemberAudio || (S.RememberNetEase && !settingsStore.ReadOnly)) _ = Dispatcher.InvokeAsync(() => ShowAccount(!checkMemberAudio));
+        if (checkMemberAudio || (S.CanRestoreNetEase && !settingsStore.ReadOnly)) _ = Dispatcher.InvokeAsync(() => ShowAccount(!checkMemberAudio));
         if (!test && Drawer.Library.Local.Count == 0 && P.Files.Count > 0) _ = IndexFiles(P.Files.ToArray());
         var files = Environment.GetCommandLineArgs().Skip(1).Where(f => File.Exists(f) || Directory.Exists(f)).ToArray();
         restoringLink = S.Linked;
@@ -413,29 +420,24 @@ internal sealed partial class Widget : Window
         }
         F.NoticeLife = Max(0, F.NoticeLife - dt);
         Drawer.Feedback = F.NoticeLife > 0 && Drawer.Open && Drawer.Dock != null ? F.Notice : "";
-        for (int i = 0; i < F.Heat.Length; i++)
-        {
-            double goal = F.Hover == i ? 1 : 0;
-            F.Heat[i] += (goal - F.Heat[i]) * (1 - Exp(-dt / .07));
-            if (off || Abs(F.Heat[i] - goal) < .006) F.Heat[i] = goal;
-            else active = true;
-        }
+        Frames.Feedback = F.AdvanceFeedback(dt, off) || F.Controls is > 0 and < 1;
+        active |= Frames.Feedback;
         F.InvalidateVisual();
         return shown && (active || !off && F.Motion.Active || F.Player.Playing);
     }
-    internal bool AdvancePanels(double dt, bool over)
+    internal bool AdvancePanels(double dt, VinylHover hover)
     {
         bool active = false;
         if (F.VinylMode && !F.Dock.Relocating && !Drawer.Open && (F.Dock.ReturnPending || Drawer.Amount == 1))
         {
-            bool returnToCard = over && activeMenu == null && S.Layout == PlayerLayout.HoverVinyl;
+            bool returnToCard = hover.Over && activeMenu == null && S.Layout == PlayerLayout.HoverVinyl;
             if (returnToCard && !test)
                 returnToCard = F.OverRestingTarget(F.DesignPoint(Mouse.GetPosition(F)));
             F.Dock.ReturnFromList(returnToCard, Drawer.Amount);
         }
         if (S.Motion == MotionQuality.Off) Drawer.Settle();
         else active = Drawer.Step(dt, F.VinylMode && F.Dock.Relocating);
-        bool vinyl = AdvanceVinyl(dt, over);
+        bool vinyl = AdvanceVinyl(dt, hover);
         bool lifting = F.AdvanceLift(dt, drag is { Held: true, Moving: true }, S.Motion == MotionQuality.Off);
         active |= vinyl || lifting;
         Frames.Transition = lifting || vinyl || Drawer.Amount is > 0 and < 1 || Drawer.Scroll != Drawer.Target ||

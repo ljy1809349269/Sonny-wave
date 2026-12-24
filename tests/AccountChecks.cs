@@ -45,8 +45,37 @@ internal static class AccountChecks
         public Task<Dictionary<string, bool>> Rights(MusicAccount session, IEnumerable<Song> songs,
             IProgress<(int, int)>? progress, CancellationToken ct) => Delay.Task;
     }
+    static void RememberedPreference(Widget w)
+    {
+        // A preference is neither a login grant nor permission to keep
+        // retrying an expired session. A pre-1.0.4 profile has no new flag.
+        var old = SettingsStore.Parse("""{"RememberNetEase":true,"RememberQQ":true}"""u8.ToArray());
+        Check(old.CanRestoreNetEase && !old.NetEaseSignInRequired, "existing remembered sessions are still checked");
+        var attempt = new LoginProbe();
+        for (int i=0; i<3; i++) attempt.Observe(false);
+        Check(old.CanRestoreNetEase && attempt.Failures==3,"timeouts leave automatic restore available");
+        old.EndNetEaseSession(expired:true);
+        var saved = SettingsStore.Parse(SettingsStore.Export(old));
+        var toolbar = new AccountToolbar(MusicServices.Net,false,saved.RememberNetEase);
+        Check(saved.NetEaseSignInRequired && !saved.CanRestoreNetEase && saved.RememberQQ &&
+            toolbar.Remember.IsChecked == true, "expiry preserves the checkbox across restart without silent sign-in");
+        w.S.SetNetEasePreference(true,verified:false);
+        Check(!w.P.Access.SignedIn && w.AccountDetail.Contains("扫码") && !w.S.CanRestoreNetEase,
+            "remembering a choice does not grant access");
+        w.S.SetNetEasePreference(false,verified:false);
+        saved.SetNetEasePreference(true,verified:true);
+        Check(saved.CanRestoreNetEase && !saved.NetEaseSignInRequired,"verified sign-in enables the next restore");
+        saved.EndNetEaseSession(expired:false);
+        Check(!saved.RememberNetEase && !saved.CanRestoreNetEase && !saved.NetEaseSignInRequired,
+            "explicit sign-out clears the remembered choice");
+        saved.SetNetEasePreference(false,verified:true);
+        saved.EndNetEaseSession(expired:true);
+        Check(!saved.RememberNetEase && !saved.CanRestoreNetEase && saved.RememberQQ,
+            "expiry cannot opt a temporary login into persistence");
+    }
     public static async Task Run(Widget w)
     {
+        RememberedPreference(w);
         var probe = new LoginProbe();
         Check(probe.Observe(false) == LoginVerdict.Pending && probe.Observe(false) == LoginVerdict.Pending &&
             probe.Observe(true) == LoginVerdict.Pending && probe.Failures == 0,

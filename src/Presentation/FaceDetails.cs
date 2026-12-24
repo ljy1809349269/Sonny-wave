@@ -15,7 +15,10 @@ internal sealed partial class Face
     double blend = 1, loadingAngle, sourceOpacity, hoverClock;
     readonly TitleScroll marquee = new();
     internal double Controls;
+    readonly double[] heatVelocity = new double[UiKey.Gain+1];
     FormattedText? longTitle;
+    Brush? titleInk;
+    DrawingGroup? scrollingTitle;
     double titleDpi;
     int titleSize;
     string? titleValue;
@@ -39,6 +42,31 @@ internal sealed partial class Face
         blend = 0;
     }
 
+    // Exact critically damped motion. Preserve velocity when the pointer
+    // changes targets mid-frame and stop requesting frames once settled.
+    internal bool AdvanceFeedback(double dt, bool off)
+    {
+        const double rate = 51;
+        double decay = Exp(-rate * dt);
+        bool moving = false;
+        for (int i = 0; i < Heat.Length; i++)
+        {
+            double goal = Hover == i ? 1 : 0;
+            double delta = Heat[i] - goal;
+            if (delta == 0 && heatVelocity[i] == 0) continue;
+            double travel = (heatVelocity[i] + rate * delta) * dt;
+            heatVelocity[i] = (heatVelocity[i] - rate * travel) * decay;
+            Heat[i] = Clamp(goal + (delta + travel) * decay, 0, 1);
+            if (off || Abs(Heat[i] - goal) < .005 && Abs(heatVelocity[i]) < .3)
+            {
+                Heat[i] = goal;
+                heatVelocity[i] = 0;
+            }
+            else moving = true;
+        }
+        return moving;
+    }
+
     internal bool AdvanceDetails(double dt)
     {
         bool animate = Quality != MotionQuality.Off;
@@ -53,18 +81,20 @@ internal sealed partial class Face
         if (hovered) hoverClock += dt;
         else hoverClock = 0;
         bool showSource = Layout == PlayerLayout.Full && hovered && hoverClock > .48 && VolumeLife <= 0 && !Shelf.Open;
-        double Approach(double from, double target)
+        double Approach(double from, double target, double response)
         {
             if (!animate) return target;
-            var value = from + (target - from) * (1 - Exp(-dt / .086));
+            var value = from + (target - from) * (1 - Exp(-dt / response));
             return Abs(value - target) < .006 ? target : value;
         }
-        Controls = Approach(Controls, hovered ? 1 : 0);
-        sourceOpacity = Approach(sourceOpacity, showSource ? 1 : 0);
+        // Only the compact disc has a floating transport. Moving an invisible
+        // control layer on the hover vinyl kept hitting the mouse after settle.
+        Controls = Layout == PlayerLayout.Disc ? Approach(Controls, hovered ? 1 : 0, .052) : 0;
+        sourceOpacity = Approach(sourceOpacity, showSource ? 1 : 0, .086);
         bool roll = animate && (Player.Playing || hovered) && Layout != PlayerLayout.Disc && (!VinylMode || CardVisible) && titleOverflow > 0;
         if (roll) marquee.Step(dt, titleOverflow);
         if (!animate) marquee.Reset();
-        return blend < 1 || roll || (Player.Busy && animate) || hovered && hoverClock <= .48 ||
+        return blend < 1 || roll || (Player.Busy && animate) || Layout == PlayerLayout.Full && hovered && hoverClock <= .48 ||
             Controls is > 0 and < 1 || sourceOpacity is > 0 and < 1;
     }
     double titleOverflow;
@@ -76,6 +106,8 @@ internal sealed partial class Face
         {
             if (value != titleValue || size != titleSize) marquee.Reset();
             titleSize = size; titleValue = value; titleDpi = dpi;
+            titleInk = color;
+            scrollingTitle = null;
             var clean = value.Replace('\r', ' ').Replace('\n', ' ');
             longTitle = new FormattedText(clean, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, Bold, size, color, dpi)
             { MaxLineCount = 1, Trimming = TextTrimming.None };
@@ -84,14 +116,28 @@ internal sealed partial class Face
         if (titleOverflow <= 0 || Quality == MotionQuality.Off)
         {
             marquee.Reset();
-            Text(dc, value, x, y, size, color, (int)width, true);
+            if (VinylMode) CardText(dc, Field.Title, value, x, y, size, color, (int)width, true);
+            else Text(dc, value, x, y, size, color, (int)width, true);
             return;
         }
         // Start and end each pass at rest. Reversal avoids a jump between two copies
         // of the same title, including when playback pauses in the middle of a word.
         dc.PushClip(new RectangleGeometry(new Rect(x - 1, y - 2, width + 2, size * 1.56)));
-        longTitle.SetForegroundBrush(color);
-        dc.DrawText(longTitle, new Point(x - marquee.Offset(titleOverflow), y));
+        if (color != titleInk) { longTitle.SetForegroundBrush(color); titleInk = color; scrollingTitle = null; }
+        var origin = new Point(x - marquee.Offset(titleOverflow), y);
+        if (VinylMode)
+        {
+            if (scrollingTitle == null)
+            {
+                scrollingTitle = new DrawingGroup();
+                using (var ink = scrollingTitle.Open()) ink.DrawText(longTitle, default);
+                scrollingTitle.Freeze();
+            }
+            dc.PushTransform(new TranslateTransform(origin.X,origin.Y));
+            dc.DrawDrawing(scrollingTitle);
+            dc.Pop();
+        }
+        else dc.DrawText(longTitle,origin);
         dc.Pop();
     }
 

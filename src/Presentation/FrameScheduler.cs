@@ -39,6 +39,9 @@ internal sealed class FrameScheduler : IDisposable
     MotionQuality quality;
     bool transition, direct, subscribed, immediate;
     internal bool FollowingDisplay => subscribed;
+    // A short highlight may follow the display in smooth mode. It never
+    // enables the display clock on its own or overrides the economy cap.
+    internal bool Feedback { get; set; }
     internal Action<double>? MeasureAnimation { get; set; }
     internal long Count { get; private set; }
     internal bool Transition
@@ -91,7 +94,7 @@ internal sealed class FrameScheduler : IDisposable
     {
         if (!subscribed || args is not RenderingEventArgs frame) return;
         var time = frame.RenderingTime;
-        if (pacer.Take(time, quality, transition, direct || immediate)) Tick(time);
+        if (pacer.Take(time, quality, transition || Feedback, direct || immediate)) Tick(time);
     }
     void Tick(TimeSpan? time)
     {
@@ -99,7 +102,7 @@ internal sealed class FrameScheduler : IDisposable
         var now = Stopwatch.GetTimestamp();
         double dt = time > previous ? (time.Value - previous.Value).TotalSeconds :
             Stopwatch.GetElapsedTime(last, now).TotalSeconds;
-        if (previous != null && time != null && (direct || transition)) MeasureAnimation?.Invoke(dt);
+        if (previous != null && time != null && (direct || transition || Feedback)) MeasureAnimation?.Invoke(dt);
         previous = time;
         last = now;
         Count++;

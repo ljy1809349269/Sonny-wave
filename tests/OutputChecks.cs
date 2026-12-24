@@ -49,6 +49,33 @@ internal static class OutputChecks
         if (!ok) throw new InvalidOperationException(label);
     }
 
+    static void PausedPosition()
+    {
+        var sink = new Sink();
+        using var output = new AudioOutput(action => action(), () => sink);
+        output.SetMuted(true);
+        output.Load(Track());
+        output.Start();
+        sink.Pull();
+        output.Pause();
+        var paused = output.Seconds;
+        // An output buffer already requested by the worker can finish after
+        // Pause returns. Its samples are queued, not yet heard by the user.
+        sink.Pull();
+        Require(!output.Playing && paused > 0 && output.Seconds == paused,
+            $"late output buffer moved paused playhead by {(output.Seconds-paused)*1000:F1} ms");
+        output.Seek(2.5);
+        Require(Math.Abs(output.Seconds-2.5)<.001 && !output.Playing, "paused seek did not update the card");
+        output.Start();
+        sink.Pull();
+        Require(output.Playing && output.Seconds>2.5, "playhead remained frozen on resume");
+        output.Pause();
+        output.Reset();
+        output.Load(Track());
+        Require(output.Seconds == 0, "pause position leaked to a new track");
+        Console.WriteLine("OK late buffer, paused seek, resume and replacement playhead");
+    }
+
     static void Ordering()
     {
         var work = new Queue<Action>();
@@ -177,6 +204,7 @@ internal static class OutputChecks
 
     internal static async Task Run(Widget w)
     {
+        PausedPosition();
         Ordering();
         await DeviceSwitch(w.Dispatcher);
         await Task.WhenAll(Stall(w.Dispatcher, false), Stall(w.Dispatcher, true), Idle(w.Dispatcher));

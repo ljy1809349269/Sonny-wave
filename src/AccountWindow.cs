@@ -63,6 +63,7 @@ internal sealed partial class Widget
         S.ShowAccountInfo && P.Access.Session?.Nickname is { Length: > 0 } alias
             ? alias + "  ·  " + P.Access.Caption : P.Access.Caption;
     internal string AccountDetail => P.Access.SignedIn ? accountMessage :
+        S.RememberNetEase && S.NetEaseSignInRequired ? "已保留「记住登录」的选择，请扫码登录网易云音乐。" :
         failedRestores > 0 && S.RememberNetEase ? "暂时无法确认上次登录。已保留登录偏好，可重新核对。" :
         "通过网易云官网验证，授权以每首歌的实际返回为准。";
     internal Action? AccountUI;
@@ -76,7 +77,7 @@ internal sealed partial class Widget
     {
         if (closed || ending || test || refresh != null || !NetworkRecovery.Online) return;
         if (P.Access.SignedIn) _ = RefreshAccount(incremental: true, quiet: true);
-        else if (accountWindow == null && S.RememberNetEase && !settingsStore.ReadOnly)
+        else if (accountWindow == null && S.CanRestoreNetEase && !settingsStore.ReadOnly)
         {
             if (reconnect) failedRestores = 0;
             ShowAccount(true);
@@ -166,7 +167,9 @@ internal sealed partial class Widget
         refresh?.Cancel(); refresh = null;
         loginAttempt?.Cancel();
         var old = P.Access.Set(null) ?? webAccount;
-        webAccount = null; S.RememberNetEase = false; Save();
+        webAccount = null;
+        S.EndNetEaseSession(expired);
+        Save();
         SessionChanged();
         try { if (expired) old?.Dispose(); else if (old != null) await old.Logout(); }
         catch { message = "登录已停用，网站数据清除失败"; }
@@ -176,7 +179,7 @@ internal sealed partial class Widget
     internal void ShowAccount(bool restore = false)
     {
         if (closed || ending) return;
-        if (restore && (test || accountWindow != null || !S.RememberNetEase || settingsStore.ReadOnly ||
+        if (restore && (test || accountWindow != null || !S.CanRestoreNetEase || settingsStore.ReadOnly ||
             P.Access.SignedIn || !NetworkRecovery.Online)) return;
         if (accountWindow != null) { accountWindow.Show(); accountWindow.Activate(); return; }
         accountCheck.Stop();
@@ -280,10 +283,11 @@ internal sealed partial class Widget
             if (verdict == LoginVerdict.Expired)
             {
                 failedRestores = 0;
-                S.RememberNetEase = false; Save();
+                S.EndNetEaseSession(expired: true);
+                Save();
                 Hint("网易云登录已失效，请重新扫码", 5);
             }
-            else if (S.RememberNetEase)
+            else if (S.CanRestoreNetEase)
             {
                 if (!test) events.Record(AppEvent.AccountRefreshFailed);
                 if (LoginProbe.RetryDelay(++failedRestores) is { } delay && !test)
@@ -322,7 +326,7 @@ internal sealed partial class Widget
                         if (await account.Verify(ct))
                         {
                             if (ct.IsCancellationRequested || webAccount != account) return;
-                            S.RememberNetEase = persist;
+                            S.SetNetEasePreference(persist, verified: true);
                             P.Access.Set(account);
                             Save();
                             accountMessage = "网站登录已确认";
@@ -385,9 +389,10 @@ internal sealed partial class Widget
         box.Deactivated += (_, _) => toolbar.ResetConfirmation();
         toolbar.RememberChanged += () =>
         {
-            if (S.RememberNetEase && remember.IsChecked != true)
+            bool selected = remember.IsChecked == true;
+            if (S.RememberNetEase != selected)
             {
-                S.RememberNetEase = false;
+                S.SetNetEasePreference(selected, verified: false);
                 failedRestores = 0;
                 Save();
                 UpdateAccountUI();

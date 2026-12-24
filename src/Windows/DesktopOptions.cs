@@ -123,7 +123,7 @@ internal sealed partial class Widget
         finally { fittingVinyl = false; }
     }
 
-    bool VinylPointerOver(bool routed)
+    VinylHover VinylPointerOver(bool routed)
     {
         if (!F.VinylMode || test || !Interaction.SampleHover) return routed;
         if (!routed && !F.Dock.Open) return false;
@@ -134,7 +134,7 @@ internal sealed partial class Widget
         return F.VinylHoverAt(cursor, PlayerOrigin, DesktopScale, S.Zoom, routed);
     }
 
-    bool AdvanceVinyl(double dt, bool over)
+    bool AdvanceVinyl(double dt, VinylHover hover)
     {
         if (!F.VinylMode || fittingVinyl) return false;
         bool list = Drawer.Open || Drawer.Amount > 0;
@@ -150,7 +150,7 @@ internal sealed partial class Widget
         {
             bool off = S.Motion == MotionQuality.Off;
             if (F.Dock.Carry(dt, off) || !off && Drawer.Amount > 0) return true;
-            F.Dock.FinishDrop(!list && over);
+            F.Dock.FinishDrop(!list && hover.Over);
             ArrangeVinyl(PlayerOrigin);
             return true;
         }
@@ -158,7 +158,7 @@ internal sealed partial class Widget
         // The list has its own animation. Running the disc hover underneath
         // it creates a second opening pulse and an unwanted reveal on close.
         bool hold = interaction.HoldingCard(F.Dock.Open);
-        bool active = !list && F.Dock.Step(dt, over && activeMenu == null, hold, S.Motion == MotionQuality.Off);
+        bool active = !list && F.Dock.Step(dt, activeMenu == null ? hover : default, hold, S.Motion == MotionQuality.Off);
         bool expanded = list || F.Dock.Open || F.Dock.Amount > 0;
         if (expanded != (F.Dock.Info != null) || list != (Drawer.Dock != null))
         {

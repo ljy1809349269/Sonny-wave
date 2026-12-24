@@ -13,23 +13,37 @@ internal sealed partial class Face
         !VinylMode || Dock.Amount == 0 ? Motion.Smooth(Shelf.Amount) :
         CardPose.Segment(Shelf.Amount, Handoff, .90);
 
-    internal bool VinylHoverAt(Point cursorPixels, Point origin, double dpi, double zoom, bool routed)
+    internal VinylHover VinylHoverAt(Point cursorPixels, Point origin, double dpi, double zoom, bool routed)
     {
         var p = new Point((cursorPixels.X / dpi - origin.X) / zoom, (cursorPixels.Y / dpi - origin.Y) / zoom);
-        // During pickup the moving glass may not yet reach the pointer.
-        // Bridge only the short path from the rim toward the opening card.
-        // This never starts a hover or expands the OS click target.
-        if (Dock.Open && Dock.Amount < .20 && Dock.Info is { } card)
+        bool resting = OverRestingTarget(p);
+        VinylHover miss = default;
+        if (!resting && Dock.Open && Dock.Info is { } card)
         {
-            double distance = (p - new Point(X,Y)).Length;
-            if (distance <= R + 2 / (dpi * zoom)) return true;
-            // Use the real fitted glass edge, including vertical and scaled cards.
+            // A straight or diagonal route to the fitted card may leave the
+            // circular rim well before the 12-unit gap. Include the near
+            // corners of the glass, but not the other edges of the widget.
             var box = card.Box;
-            double x = Clamp(p.X, box.Left, box.Right), y = Clamp(p.Y, box.Top, box.Bottom);
-            if (distance <= R + VinylPanel.Gap && (p - new Point(x,y)).Length <= 2 * VinylPanel.Gap)
-                return true;
+            var pose = new CardPose(card, 1);
+            var v = pose.Direction;
+            var center = new Point(X,Y);
+            double along = (p - center) * v;
+            var near = v.X < 0 || v.Y < 0 ? box.BottomRight : box.TopLeft;
+            double edge = (near - center) * v;
+            double corner = pose.Surface.Radius * card.Scale;
+            bool across = v.X != 0 ? p.Y >= box.Top && p.Y <= box.Bottom : p.X >= box.Left && p.X <= box.Right;
+            if (across && along >= R * .45 && along <= edge + corner)
+                miss = VinylHover.Crossing;
+            else
+            {
+                // Allow one low-refresh miss within two physical pixels of
+                // either resting outline. Never enlarge the OS hit region.
+                double pad = 2 / (dpi * zoom);
+                var fringe = new HitRegion(UiKey.Surface,Rect.Inflate(box,pad,pad),corner+pad);
+                if ((p-center).Length <= R+pad || fringe.Contains(p)) miss = VinylHover.Edge;
+            }
         }
-        return Dock.HoverAt(cursorPixels, routed, OverRestingTarget(p));
+        return Dock.HoverAt(cursorPixels, routed, resting, miss);
     }
 
     internal bool OverRestingTarget(Point p)

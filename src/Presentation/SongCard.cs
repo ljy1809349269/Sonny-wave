@@ -10,9 +10,31 @@ internal sealed partial class Face
     internal VinylPanel? Card => Dock.Info?.At(CardPose.Growth(CardAmount));
     internal CardPose Pose => new(Card.GetValueOrDefault(), CardAmount);
     static readonly Rect QueueBadge = new(244, 19, 81, 34);
+    // One vector drawing per field, independent of card motion. Replacing a
+    // title or a clock tick never grows the cache. Do not rasterize the type.
+    enum Field { Title, Byline, Queue, Level, Position, Duration, Hint, Count }
+    readonly record struct LabelKey(string Value, Point Origin, int Size, Brush Ink, int Width, bool Bold, double Dpi);
+    readonly (LabelKey Key, DrawingGroup? Glyphs)[] cardLabels = new (LabelKey, DrawingGroup?)[(int)Field.Count];
+    void CardText(DrawingContext dc, Field field, string value, double x, double y, int size, Brush color, int width, bool bold = false)
+    {
+        ref var slot = ref cardLabels[(int)field];
+        var key = new LabelKey(value,new(x,y),size,color,width,bold,VisualTreeHelper.GetDpi(this).PixelsPerDip);
+        if (slot.Glyphs == null || slot.Key != key)
+        {
+            var glyphs = new DrawingGroup();
+            using (var ink = glyphs.Open()) Text(ink,value,x,y,size,color,width,bold);
+            glyphs.Freeze();
+            slot = (key,glyphs);
+        }
+        dc.DrawDrawing(slot.Glyphs);
+    }
+    const int BarCount = 61;
+    static readonly double[] barEnvelope = Enumerable.Range(1, BarCount)
+        .Select(i => Pow(Sin(i * PI / (BarCount + 1)), .55)).ToArray();
     internal const double CardVolumeY = 69;
 
-    internal CardPart Part(int key)
+    internal CardPart Part(int key) => Part(Pose, key);
+    CardPart Part(CardPose pose, int key)
     {
         Point pivot = key switch
         {
@@ -24,7 +46,7 @@ internal sealed partial class Face
             UiKey.Queue => new(284, 36),
             _ => new(120, 32)
         };
-        return Pose.Part(key, pivot);
+        return pose.Part(key, pivot);
     }
     internal Point CardPoint(Point point, int key) => VinylMode && Card is { } c ? Part(key).Map(c.Map(point)) : point;
     internal bool InCard(Point p) => CardVisible && Pose.Opacity * SongLayerOpacity * PanelFade > .02 &&
@@ -51,7 +73,7 @@ internal sealed partial class Face
         track.Width *= level.Value;
         dc.DrawRoundedRectangle(fill, null, track, 3, 3);
         dc.DrawEllipse(fill, null, new Point(track.Right, CardVolumeY), 6, 6);
-        Text(dc, $"{level.Value:P0}", GainEnd + 12, CardVolumeY - 12, 16, ink, 56, true);
+        CardText(dc, Field.Level, $"{level.Value:P0}", GainEnd + 12, CardVolumeY - 12, 16, ink, 56, true);
     }
 
     void DrawQueueBadge(DrawingContext dc, Brush ink)
@@ -68,7 +90,7 @@ internal sealed partial class Face
             dc.DrawEllipse(icon, null, new Point(badge.Left + 14, y), 1.2, 1.2);
             dc.DrawRoundedRectangle(icon, null, new Rect(badge.Left + 18, y - .9, 11, 1.8), 1, 1);
         }
-        Text(dc, "队列", badge.Left + 36, badge.Top + 5, 16, icon, 38, true);
+        CardText(dc, Field.Queue, "队列", badge.Left + 36, badge.Top + 5, 16, icon, 38, true);
     }
     void DrawBooks(DrawingContext dc, Brush ink, Brush muted)
     {
@@ -103,14 +125,14 @@ internal sealed partial class Face
             // The bars sample the same smoothed bands as the main vinyl deck.
             // A silent / remote track has an ordinary, precise time axis.
             dc.PushOpacity(visibility);
-            const int bars = 61;
-            double stride = (width - 3) / (bars - 1);
-            for (int i = 0; i < bars; i++)
+            const int middle = BarCount / 2;
+            double stride = (width - 3) / (BarCount - 1);
+            for (int i = 0; i < BarCount; i++)
             {
-                double index = Abs(i - 30) * (Motion.Levels.Length - 1) / 30d;
+                double index = (double)Abs(i - middle) * (Motion.Levels.Length - 1) / middle;
                 int lo = (int)index, hi = Min(lo + 1, Motion.Levels.Length - 1);
                 double peak = Motion.Levels[lo] + (Motion.Levels[hi] - Motion.Levels[lo]) * (index - lo);
-                double height = 4 + 18 * Min(1, peak) * Pow(Sin((i + 1) * PI / (bars + 1)), .55);
+                double height = 4 + 18 * Min(1, peak) * barEnvelope[i];
                 double x = ProgressStart + stride * i;
                 dc.DrawRoundedRectangle(x + 1.5 <= position ? played : remaining, null, new Rect(x, ProgressY - height / 2, 3, height), 1.5, 1.5);
             }
@@ -118,9 +140,9 @@ internal sealed partial class Face
         }
         double knob = Seeking.HasValue ? 6 : 6 * Heat[UiKey.Seek];
         if (knob > 0) dc.DrawEllipse(played, null, new Point(position, ProgressY), knob, knob);
-        Text(dc, CardTime(fraction * Player.Duration), 25, 112, 14, muted, 66);
+        CardText(dc, Field.Position, CardTime(fraction * Player.Duration), 25, 112, 14, muted, 66);
         string end = Player.Duration > 0 ? CardTime(Player.Duration) : "–:––";
-        Text(dc, end, 323 - end.Length * 7.6, 112, 14, muted, 70);
+        CardText(dc, Field.Duration, end, 323 - end.Length * 7.6, 112, 14, muted, 70);
         string? hint = Hover switch
         {
             UiKey.Previous => "上一首",
@@ -130,7 +152,7 @@ internal sealed partial class Face
             UiKey.Speaker => VolumeLevel is { Muted: true } ? "取消静音" : "音量",
             _ => null
         };
-        if (hint != null) Text(dc, hint, 174 - hint.Length * 7, 112, 14, muted, 85);
+        if (hint != null) CardText(dc, Field.Hint, hint, 174 - hint.Length * 7, 112, 14, muted, 85);
     }
 
     void DrawSongCard(DrawingContext dc, bool background = true)
@@ -176,7 +198,7 @@ internal sealed partial class Face
         var muted = Mix(0x425975, 0xcddff1);
         void Draw(int id)
         {
-            var item = Part(id);
+            var item = Part(pose, id);
             if (item.Opacity <= 0) return;
             item.Begin(dc);
             switch (id)
@@ -184,7 +206,7 @@ internal sealed partial class Face
                 case UiKey.Outside: SongTitle(dc, 23, 15, 27, ink, 209); break;
                 case UiKey.Gain:
                     if (VolumeLife > 0 && VolumeLevel is Level level) DrawCardLevel(dc, level, ink, muted);
-                    else Text(dc, NoticeLife > 0 ? Notice : Player.Byline, 25, 54, NoticeLife > 0 ? 16 : 20, muted, 298);
+                    else CardText(dc, Field.Byline, NoticeLife > 0 ? Notice : Player.Byline, 25, 54, NoticeLife > 0 ? 16 : 20, muted, 298);
                     break;
                 case UiKey.Queue: DrawQueueBadge(dc, ink); break;
                 case UiKey.Seek: DrawCardTrack(dc, muted); break;

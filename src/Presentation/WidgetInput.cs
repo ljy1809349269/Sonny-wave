@@ -133,6 +133,8 @@ internal sealed partial class Widget
         bool changed = Drawer.HoverControl != slot || hit != F.Hover || hit != Drawer.Hover;
         if (Drawer.HoverControl != slot) { Drawer.HoverControl = slot; Drawer.Revision++; }
         if (!changed && hit != UiKey.Surface) return;
+        if (hit != F.Hover && ((uint)hit < F.Heat.Length || (uint)F.Hover < F.Heat.Length))
+            Frames.Feedback = true;
         F.Hover = Drawer.Hover = hit;
         var cursor = hit switch
         {

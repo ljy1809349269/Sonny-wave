@@ -2,6 +2,15 @@ namespace SonnyWave;
 
 internal enum VinylSide { Right, Left, Down, Up }
 
+// A gap can prolong an existing hover but can never begin one or accept
+// clicks. A plain routed hit (also used outside vinyl mode) needs no bridge.
+internal readonly record struct VinylHover(bool Over, double ExitDelay = 0)
+{
+    internal static readonly VinylHover Crossing = new(false, .172);
+    internal static readonly VinylHover Edge = new(false, .038);
+    public static implicit operator VinylHover(bool over) => new(over);
+}
+
 // All coordinates are relative to the top-left of the resting disc, in design
 // units. The native window can grow to the left or upwards without moving it.
 internal readonly record struct VinylPanel(VinylSide Side, Rect Box, double Scale)
@@ -211,15 +220,16 @@ internal sealed class VinylDock
     // Resolve hover against the resting silhouettes; hit testing buttons
     // still uses the actual animated glass for the current frame.
     Point? missedHover;
-    internal bool HoverAt(Point cursorPixels, bool routed, bool restingTarget)
+    internal VinylHover HoverAt(Point cursorPixels, bool routed, bool restingTarget, VinylHover miss)
     {
         if (!routed || !restingTarget)
         {
-            // Growing the host can temporarily drop IsMouseOver. Do not
-            // treat that as a flyby while the pointer is still on target.
+            // WPF can briefly drop IsMouseOver as the hit geometry changes.
+            // Use the same bounded grace as a crossing, never a new enter.
             if (Open && restingTarget && Amount < .20) return true;
-            if (Open) missedHover = cursorPixels;
-            return false;
+            if (!Open) return false;
+            missedHover = cursorPixels;
+            return restingTarget ? VinylHover.Crossing : miss;
         }
         // A sustained loss (e.g. native rounding at the rim) can make
         // only the smaller window hit. A resize alone cannot re-arm it.
@@ -228,19 +238,16 @@ internal sealed class VinylDock
         return true;
     }
 
-    const double Enter = .024, Bridge = .172, Reveal = .229, Hide = .167, Response = .017;
-    internal bool Step(double dt, bool over, bool keep, bool off)
+    const double Enter = .012, Reveal = .171, Hide = .167, Response = .011;
+    internal bool Step(double dt, VinylHover hover, bool keep, bool off)
     {
-        bool wanted = over || keep;
+        bool wanted = hover.Over || keep;
         if (wanted == Open) dwell = 0;
         else
         {
-            // The first few milliseconds filter a pass across the disc. On exit
-            // keep the card available across the transparent 12-unit gap.
-            // An aborted flyby before the glass has opened is different
-            // from crossing the gap to a visible song card.
-            bool justPassed = !wanted && Amount < .18;
-            double wait = keep || justPassed || wanted && Amount > 0 ? 0 : wanted ? Enter : Bridge;
+            // Debounce a cold entry only. A clear departure or reversal acts
+            // immediately, even if the last sample was inside the corridor.
+            double wait = wanted ? (keep || Amount > 0 ? 0 : Enter) : hover.ExitDelay;
             double before = Min(dt, Max(0, wait - dwell));
             if (before > 0) Advance(before, off);
             dwell += before;

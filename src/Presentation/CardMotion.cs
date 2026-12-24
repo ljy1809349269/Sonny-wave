@@ -24,8 +24,8 @@ internal readonly record struct CardPart(Point Pivot, Vector Offset, double Scal
 internal readonly record struct CardPose(VinylPanel Panel, double Phase)
 {
     internal static double Segment(double time, double start, double end) => Motion.Smooth((time - start) / (end - start));
-    internal static double Growth(double time) => Segment(time, .025, .59);
-    internal double Opacity => Segment(Phase, 0, .20);
+    internal static double Growth(double time) => time * (2 - time);
+    internal double Opacity => Segment(Phase, 0, .24);
     internal Vector Direction => Panel.Side switch
     {
         VinylSide.Left => new(-1, 0),
@@ -41,17 +41,25 @@ internal readonly record struct CardPose(VinylPanel Panel, double Phase)
         _ => 0
     };
 
-    // The glass starts as a lens, aligned to the point on the rim facing the
-    // available space. It stretches along the opening axis before thickening.
+    // The dock already accelerates from rest. Give the lens a small initial
+    // slope instead of easing in twice, then land with zero edge velocity.
+    static double Stretch(double t)
+    {
+        t = Clamp(t, 0, 1);
+        return t + t * t * (1 - t);
+    }
+
+    // Spread the long edge over most of the reveal so the panel doesn't
+    // shoot across the screen just to wait for the buttons to appear.
     internal Rect Aperture
     {
         get
         {
             const double w = VinylDock.CardWidth, h = VinylDock.CardHeight, seed = 42;
-            if (Phase >= .54) return new(0, 0, w, h);
+            if (Phase >= .69) return new(0, 0, w, h);
             var center = Panel.Map(new Point(124, 124));
             var v = Direction;
-            double along = Segment(Phase, .025, .485), cross = Segment(Phase, .075, .54);
+            double along = Stretch(Phase / .69), cross = Stretch((Phase - .025) / .645);
             double x = v.X == 0 ? cross : along;
             double y = v.Y == 0 ? cross : along;
             double startX = v.X switch { > 0 => 0, < 0 => w - seed, _ => Clamp(center.X - seed / 2, 0, w - seed) };
@@ -83,24 +91,27 @@ internal readonly record struct CardPose(VinylPanel Panel, double Phase)
             direction.X == -1 ? 1 - pivot.X / VinylDock.CardWidth :
             direction.Y == 1 ? pivot.Y / VinylDock.CardHeight : 1 - pivot.Y / VinylDock.CardHeight;
         bool button = id is UiKey.Previous or UiKey.Play or UiKey.Next or UiKey.Library or UiKey.Speaker or UiKey.Queue;
-        double start = (id switch
+        // A long byline and the rail need almost the full width. Start their
+        // fade there, instead of finishing a hidden fade and popping into view
+        // on the last few pixels. The title needs less space from the right.
+        double start = id switch
         {
-            UiKey.Outside => .285,
-            UiKey.Gain => .35,
-            UiKey.Queue => .345,
-            UiKey.Seek => .38,
-            UiKey.Play => .385,
-            _ => .415
-        }) + distance * (button ? .145 : .065);
-        double t = Clamp((Phase - start) / (button ? .41 : .325), 0, 1);
-        var alpha = Motion.Smooth(t / .63);
+            UiKey.Outside => Panel.Side switch { VinylSide.Left => .412, VinylSide.Right => .315, _ => .366 },
+            UiKey.Gain or UiKey.Seek => .525,
+            UiKey.Queue => Panel.Side == VinylSide.Left ? .385 : .505,
+            UiKey.Play => .30 + distance * .12,
+            _ => .345 + distance * .15
+        };
+        if (Phase <= start) return new(pivot, default, 1, 0);
+        double t = Min(1, (Phase - start) / (button ? .48 : .435));
+        var alpha = Motion.Smooth(t / .73);
         // A small, damped overshoot on physical buttons. Lettering never
         // stretches. The tail has zero speed at both ends of its travel.
         double settle = t >= 1 ? 1 : Motion.Smooth(t / .76)
-            + (button ? .078 : .028) * Pow(Sin(PI * Motion.Smooth((t - .40) / .60)), 2);
-        var offset = direction * ((settle - 1) * (button ? 13 : 10));
-        if (button && direction.X != 0) offset.Y += (1 - settle) * 5;
-        if (id is UiKey.Outside or UiKey.Gain or UiKey.Seek or UiKey.Queue)
+            + (button ? .055 : .018) * Pow(Sin(PI * Motion.Smooth((t - .40) / .60)), 2);
+        var offset = direction * ((settle - 1) * (button ? 7 : 6));
+        if (button && direction.X != 0) offset.Y += (1 - settle) * 3;
+        if (Phase < .69)
         {
             var box = Aperture;
             // Headings ride the opening edge so a tall title never has its
@@ -109,20 +120,29 @@ internal readonly record struct CardPose(VinylPanel Panel, double Phase)
             {
                 offset.X = Clamp(offset.X + box.Left, box.Left - 5, Max(box.Left - 5, box.Right - 242));
                 offset.Y = Max(offset.Y + box.Top, box.Top);
-                alpha *= Segment(box.Width, 240, 282);
+                alpha *= Segment(box.Width, 240, 262);
             }
             if (id is UiKey.Gain or UiKey.Seek)
             {
                 if (id == UiKey.Gain) offset.Y += box.Top;
-                alpha *= Segment(box.Width, 318, 347);
+                alpha *= Segment(box.Width, 318, 340);
             }
             if (id == UiKey.Queue)
             {
                 offset.Y = box.Top + Max(offset.Y, 0) + Min(offset.Y, 0) * Segment(Phase, .51, .73);
-                alpha *= Segment(box.Right, 323, 345);
+                alpha *= Segment(box.Right, 318, 341);
+            }
+            if (button)
+            {
+                // Defer a far-side button until it has room inside the rounded
+                // aperture. Hit testing observes the very same opacity.
+                var center = pivot + offset;
+                double clearance = Min(Min(center.X - box.Left, box.Right - center.X),
+                    Min(center.Y - box.Top, box.Bottom - center.Y));
+                alpha *= Segment(clearance, 10, 26);
             }
         }
-        return new(pivot, offset, button ? .76 + .24 * settle : 1, alpha);
+        return new(pivot, offset, button ? .84 + .16 * settle : 1, alpha);
     }
 }
 
