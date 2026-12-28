@@ -20,7 +20,7 @@ $clr=Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
 $runtime=Join-Path $folder 'WixToolset.Dtf.WindowsInstaller.dll'
 Copy-Item -LiteralPath (Join-Path $dtf 'WixToolset.Dtf.WindowsInstaller.dll') -Destination $runtime
 $config=Join-Path $PSScriptRoot 'CustomAction.config'
-$inputs=@('ProfileStorage','ProfileFiles','RemoveProfile','SetupActions','SetupModel','SetupWindow') |
+$inputs=@('ProfileStorage','ProfileFiles','StartupEntry','RemoveProfile','SetupActions','SetupModel','SetupWindow') |
     ForEach-Object {Join-Path $PSScriptRoot "$_.cs"}
 $arguments=@('/nologo','/noconfig','/nostdlib+','/langversion:latest','/optimize+','/deterministic','/platform:x64',
     '/utf8output','/codepage:65001','/warnaserror+',"/reference:$runtime",('/resource:'+(Join-Path $project 'assets\SonnyWave.ico')+',SonnyWave.Icon'))

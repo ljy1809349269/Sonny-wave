@@ -106,6 +106,7 @@ internal sealed partial class Widget
             catch { requested = false; }
         };
         menu.Divide();
+        AddStartupItem(menu);
         Item("设置…", () => Dispatcher.InvokeAsync(() => ShowPreferences()), "Ctrl + ,", "\uE713");
         if (!fromTray) Item("隐藏到托盘", Conceal, Drawer.Open ? "" : "Esc", "\uE921");
         Item("退出 Sonny wave", () => Dispatcher.InvokeAsync(Close), icon: "\uE7E8");

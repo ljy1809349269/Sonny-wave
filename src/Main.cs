@@ -39,6 +39,11 @@ internal sealed partial class Widget : Window
     public Widget(bool testing = false, string? fixture = null, ITrackProvider? fixtureTracks = null)
     {
         test = testing;
+        if (!testing && Environment.ProcessPath is { } path)
+        {
+            try { Startup = new StartupEntry(path); }
+            catch (ArgumentException) { /* Renamed or hosted executable. */ }
+        }
         transient = testing && fixture == null;
         Frames = new FrameScheduler(Frame);
         P = new Player(action => { if (!closed) Dispatcher.BeginInvoke(action); }, testing ? fixtureTracks : null);
@@ -250,10 +255,11 @@ internal sealed partial class Widget : Window
         concealed = true;
         Detach(); Hide();
     }
-    internal async Task Initialize()
+    internal async Task Initialize(string[]? arguments = null)
     {
         if (servicesStarted) return;
         servicesStarted = true;
+        arguments ??= Environment.GetCommandLineArgs()[1..];
         bool interrupted = !test && events.Interrupted();
         if (!test) RuntimeStart();
         UpdateTimers();
@@ -263,11 +269,11 @@ internal sealed partial class Widget : Window
             autoUpdate.Start();
             _ = Dispatcher.InvokeAsync(() => _ = SyncLists(false), DispatcherPriority.ApplicationIdle);
         }
-        if (Environment.GetCommandLineArgs().Contains("--settings")) _ = Dispatcher.InvokeAsync(() => ShowPreferences(playbackTab: true));
-        checkMemberAudio = Environment.GetCommandLineArgs().Contains("--netease-login");
+        if (arguments.Contains("--settings")) _ = Dispatcher.InvokeAsync(() => ShowPreferences(playbackTab: true));
+        checkMemberAudio = arguments.Contains("--netease-login");
         if (checkMemberAudio || (S.CanRestoreNetEase && !settingsStore.ReadOnly)) _ = Dispatcher.InvokeAsync(() => ShowAccount(!checkMemberAudio));
         if (!test && Drawer.Library.Local.Count == 0 && P.Files.Count > 0) _ = IndexFiles(P.Files.ToArray());
-        var files = Environment.GetCommandLineArgs().Skip(1).Where(f => File.Exists(f) || Directory.Exists(f)).ToArray();
+        var files = Program.LaunchFiles(arguments);
         restoringLink = S.Linked;
         if (files.Length > 0) await Import(files);
         else
@@ -286,7 +292,7 @@ internal sealed partial class Widget : Window
         else if (interrupted) Hint("已恢复上次进度 · 点击播放继续", 5);
         else if (libraryStore.Reconciled) Hint("已合并最近播放 · 原件已备份", 5);
         else if (storage.LocationMessage.Length > 0 && !freshInstall) Hint(storage.LocationMessage, 7);
-        else if (!closed && freshInstall && !S.Guided && Environment.GetCommandLineArgs().Length == 1) ShowGuide();
+        else if (!closed && freshInstall && !S.Guided && arguments.Length == 0) ShowGuide();
     }
     internal void Home()
     {
@@ -539,10 +545,19 @@ internal sealed partial class Widget : Window
 
 public static class Program
 {
-    [STAThread]
-    public static void Main()
+    internal static bool AtLogon(string[] args) => args is [StartupEntry.Argument];
+    internal static string[] LaunchFiles(string[] args) => AtLogon(args) ? [] :
+        args.Where(f => File.Exists(f) || Directory.Exists(f)).ToArray();
+    internal static void NotifyExisting(string[] args, System.Threading.EventWaitHandle signal)
     {
-        if (Environment.GetCommandLineArgs().Skip(1).SequenceEqual(["--self-check"]))
+        // A delayed logon launch must not reveal or activate a player the user
+        // already opened and hid. A manual launch should still bring it back.
+        if (!AtLogon(args)) signal.Set();
+    }
+    [STAThread]
+    public static void Main(string[] args)
+    {
+        if (args is ["--self-check"])
         {
             Environment.ExitCode = PackageCheck.Verify();
             return;
@@ -550,7 +565,7 @@ public static class Program
         // A second launch from Explorer restores the existing widget.
         using var signal = new System.Threading.EventWaitHandle(false, System.Threading.EventResetMode.AutoReset,
             @"Local\SonnyWave.Window.71E218D7", out bool first);
-        if (!first) { signal.Set(); return; }
+        if (!first) { NotifyExisting(args, signal); return; }
         var app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
         var widget = new Widget();
         var listener = System.Threading.ThreadPool.RegisterWaitForSingleObject(signal, (_, _) =>

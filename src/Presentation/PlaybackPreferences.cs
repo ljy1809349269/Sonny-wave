@@ -227,7 +227,7 @@ internal sealed partial class Widget
                 catch { status.Text = "未能保存，请选择未使用的文件名。"; }
             });
             Page(Win.Card(Line(intro, badge), 17),
-                Row("本次更新", "同步网易云红心，改进悬停和断线恢复", Win.Button("版本与更新", () => BuildVersion().ShowDialog())),
+                Row("本次更新", UpdateSummary, Win.Button("版本与更新", () => BuildVersion().ShowDialog())),
                 Row("使用引导", "重新了解唱片、音乐来源与桌面模式", Win.Button("查看引导", () => { Win.Close(); w.ShowGuide(); })),
                 details,
                 Win.Card(Line(Column(stats, status), export), 12),

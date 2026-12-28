@@ -96,7 +96,7 @@ internal static partial class UiChecks
         Require(total > 0, page + " missing visible actions");
         dialogStates++;
     }
-    static void Dialog(PanelWindow win, string page, string? snapshot = null, bool small = false)
+    internal static void Dialog(PanelWindow win, string page, string? snapshot = null, bool small = false)
     {
         Require(!win.IsVisible && new WindowInteropHelper(win).Handle == IntPtr.Zero, page + " must be detached");
         var area = small ? SmallMonitor : NormalMonitor;

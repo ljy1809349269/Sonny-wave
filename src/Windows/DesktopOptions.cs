@@ -17,36 +17,6 @@ internal static class WindowsTheme
     }
 }
 
-// Registration is a deliberate action in the settings window. Never import or
-// register an executable path from a backup, the clipboard or a playlist.
-internal static class StartupPreference
-{
-    const string Key = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    const string Value = "Sonny wave";
-    static string Command => "\"" + Environment.ProcessPath + "\" --startup";
-    internal static bool Enabled
-    {
-        get
-        {
-            try { using var run = Registry.CurrentUser.OpenSubKey(Key); return run?.GetValue(Value) as string == Command; }
-            catch { return false; }
-        }
-    }
-    internal static bool TrySet(bool enabled)
-    {
-        try
-        {
-            if (!string.Equals(Path.GetFileName(Environment.ProcessPath), "Sonny wave.exe", StringComparison.OrdinalIgnoreCase)) return false;
-            using var run = Registry.CurrentUser.CreateSubKey(Key);
-            if (run.GetValue(Value) is string other && other != Command) return false;
-            if (enabled) run.SetValue(Value, Command, RegistryValueKind.String);
-            else run.DeleteValue(Value, false);
-            return Enabled == enabled;
-        }
-        catch { return false; }
-    }
-}
-
 internal static class DesktopGeometry
 {
     internal static Point Place(Rect bounds, Size size, Point at, bool snap)

@@ -277,6 +277,7 @@ class Program
         if (args.SequenceEqual(["--drag"])) return DesktopChecks.Run(check: DragChecks.Run);
         if (args.SequenceEqual(["--vinyl"])) return DesktopChecks.Run(check: VinylChecks.Run);
         if (args.SequenceEqual(["--hover-response"])) return DesktopChecks.Run(check: HoverResponseChecks.Run);
+        if (args.SequenceEqual(["--startup-checks"])) return DesktopChecks.Run(check: StartupChecks.Run);
         if (args.SequenceEqual(["--hover-samples"])) return DesktopChecks.Run(check: VinylPreview.Response);
         if (args.SequenceEqual(["--daily-site"])) return DesktopChecks.Run(check: RecommendationChecks.PublicSite);
         if (args.SequenceEqual(["--hearts"])) return DesktopChecks.Run(check: HeartChecks.Run);

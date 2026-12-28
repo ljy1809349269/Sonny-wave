@@ -9,6 +9,8 @@ internal sealed partial class Widget
 {
     sealed partial class SettingsCenter
     {
+        const string UpdateSummary = "右键唱片或托盘图标即可切换开机自启动。";
+
         internal PanelWindow BuildVersion(bool? installed = null, string? directory = null,
             Func<string?>? choosePackage = null)
         {
@@ -149,9 +151,9 @@ internal sealed partial class Widget
                     return item;
                 }
                 var changes = view.Card(Column(view.Label("版本记录",16,true),
-                    Note("悬停黑胶与按键","播放键响应更快。移开后及时收起，折返时从当前位置接着展开。"),
-                    Note("暂停进度","暂停后进度保持不变，仍可拖动进度条。"),
-                    Note("网易云登录","登录失效后保留「记住登录」的勾选，需要重新扫码才能使用账号。")));
+                    Note("快捷开关",UpdateSummary),
+                    Note("登录后显示组件","按上次的桌面布局打开，保持暂停，不打断已打开的播放器。"),
+                    Note("启动项管理","如果 Windows 停用了启动项，可以从常规设置打开系统启动页。")));
                 if (managed)
                     view.Page(edition,changes,view.Card(view.Pair("通过安装包更新","退出播放器后打开新版 MSI。再次打开当前 MSI 可修复或卸载，卸载时可选择是否保留歌单和设置。")));
                 else

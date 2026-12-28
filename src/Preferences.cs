@@ -106,6 +106,7 @@ internal sealed partial class Widget
             Win.Activated += (_, _) =>
             {
                 if (F.Dark != Win.Dark) Win.Dispatcher.InvokeAsync(RefreshChoices);
+                else RefreshStartup();
             };
             Win.Closed += (_, _) =>
             {
@@ -125,7 +126,7 @@ internal sealed partial class Widget
             }
             else if (Current <= SettingsPage.Appearance) Select(current);
         }
-        void Detach() { w.LinkUI = null; w.AccountUI = null; w.SyncUI = null; }
+        void Detach() { w.LinkUI = null; w.AccountUI = null; w.SyncUI = null; w.StartupUI = null; }
         internal void Select(SettingsPage page) => Select((int)page);
         internal void Select(int page)
         {
@@ -251,16 +252,6 @@ internal sealed partial class Widget
 
         void General()
         {
-            bool reverting = false;
-            CheckBox? startup = null;
-            startup = Win.Toggle("开机自动启动", !w.test && StartupPreference.Enabled, enabled =>
-            {
-                if (w.test || reverting || StartupPreference.TrySet(enabled)) return;
-                reverting = true;
-                try { startup!.IsChecked = StartupPreference.Enabled; }
-                finally { reverting = false; }
-                w.Hint("启动项未能修改，请检查权限");
-            });
             var placement = Choice(["嵌入桌面", "悬浮"], S.Desktop ? 0 : 1, i => { w.SetDesktop(i == 0); Select(SettingsPage.General); });
             var reset = Win.Button("还原默认偏好", () =>
             {
@@ -271,7 +262,7 @@ internal sealed partial class Widget
             });
             Available(reset, !w.settingsStore.ReadOnly && !w.libraryReadOnly, "当前以只读方式打开，暂时无法还原偏好");
             Page(
-                Row("开机自动启动", "登录 Windows 后显示组件，保持暂停", startup),
+                StartupCard(),
                 Row("桌面模式", S.Desktop ? "按 Win + D 后仍可操作唱片" : "可在右键菜单中置顶", placement),
                 Toggle("锁定位置", "防止拖动唱片时移动组件", S.LockPosition, b => S.LockPosition = b),
                 Toggle("边缘吸附", "靠近当前屏幕的工作区边缘时对齐", S.SnapEdges, b => S.SnapEdges = b),

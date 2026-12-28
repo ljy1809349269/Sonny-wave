@@ -1,7 +1,6 @@
 using System;
 using System.IO;
 using System.Threading;
-using Microsoft.Win32;
 
 namespace SonnyWave.Setup
 {
@@ -22,14 +21,7 @@ namespace SonnyWave.Setup
             }
             catch { return true; }
         }
-        internal static void UpdateStartup(string previous, string next)
-        {
-            if (string.IsNullOrEmpty(previous) || LocalFolders.Same(previous,next)) return;
-            string Command(string path) => "\"" + Path.Combine(path,"Sonny wave.exe") + "\" --startup";
-            using var run = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run",true);
-            if (run == null || !string.Equals(run.GetValue("Sonny wave") as string,Command(previous),StringComparison.OrdinalIgnoreCase)) return;
-            if (next.Length == 0) run.DeleteValue("Sonny wave",false);
-            else run.SetValue("Sonny wave",Command(next),RegistryValueKind.String);
-        }
+        internal static void UpdateStartup(string previous, string next) =>
+            StartupEntry.UpdateInstaller(previous, next);
     }
 }

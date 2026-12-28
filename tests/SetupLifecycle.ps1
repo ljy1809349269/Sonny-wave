@@ -21,6 +21,8 @@ $custom=Join-Path $root '中文 目录'
 $cache=Join-Path $root '本机 Cache'
 $key="Software\SonnyWave-Tests-$uid"
 $rk="HKCU:\$key"
+$testLogonKey="$key-Startup"
+$logonState=Join-Path $root 'logon-state.txt'
 $wix=Join-Path $project '.tools\wix\wix.exe'
 $ui=Join-Path $project '.tools\wix\WixToolset.UI.wixext.dll'
 $upgrade=[guid]::NewGuid().ToString('D')
@@ -44,7 +46,26 @@ namespace SonnyWave.Setup {
         internal static string DefaultInstall => @"$normal";
         internal static string Desktop => @"$desktop";
         internal static bool Busy() => false;
-        internal static void UpdateStartup(string previous, string next) { }
+        // Keep registry operations in the action process. The shell running
+        // the test may have a different virtualized view of the same user.
+        internal static void UpdateStartup(string previous, string next) {
+            const string key = @"$testLogonKey";
+            const string manifest = @"$logonState";
+            var user = Microsoft.Win32.Registry.CurrentUser;
+            using (var prior=user.OpenSubKey(key))
+                if (prior != null) throw new System.InvalidOperationException("Fixture collision");
+            string result;
+            try {
+                var seed = System.IO.File.Exists(manifest) ? System.IO.File.ReadAllText(manifest) : "";
+                System.IO.File.Delete(manifest);
+                if (seed.Length>0)
+                    using (var value=user.CreateSubKey(key)) value.SetValue("Sonny wave",seed);
+                StartupEntry.UpdateInstaller(previous, next, key);
+                using (var checkedKey=user.OpenSubKey(key))
+                    result=checkedKey?.GetValue("Sonny wave") as string ?? "";
+            } finally { user.DeleteSubKey(key,false); }
+            System.IO.File.WriteAllText(manifest,result);
+        }
     }
 }
 "@)
@@ -133,6 +154,8 @@ try {
     }
     Require-SonnyTest ((Get-SonnyHash $portable) -eq (Get-SonnyHash $payload) -and (Test-Path -LiteralPath (Join-Path $custom 'Test Menu\Sonny wave.lnk'))) 'custom target and isolated Start menu'
     $values=Get-ItemProperty -LiteralPath $rk
+    Require-SonnyTest ([IO.File]::ReadAllText($logonState) -ceq '') 'setup never enables logon by default'
+    [IO.File]::WriteAllText($logonState,('"'+$portable+'" --startup'))
     Require-SonnyTest ($values.InstallFolder.TrimEnd('\') -eq $custom -and $values.DesktopLink -eq 'alt' -and
         (Test-Path -LiteralPath $alt) -and [IO.File]::ReadAllText($lnk) -eq 'unrelated') 'alternate link and registry'
     $selection=Join-Path $profileDir 'cache-location.txt'
@@ -141,20 +164,25 @@ try {
     Invoke-SonnyTestMsi 'repair' '1.0.1' '/fa'
     Require-SonnyTest ((Get-SonnyHash $selection) -eq $state -and (Test-Path -LiteralPath $portable)) 'repair retained preferences and path'
     Invoke-SonnyTestMsi 'upgrade' '1.0.2' '/i' @('DESKTOPSHORTCUT=0')
+    Require-SonnyTest ([IO.File]::ReadAllText($logonState) -ceq ('"'+$portable+'" --startup')) 'repair and upgrade keep existing logon choice'
     Require-SonnyTest ((Get-ItemProperty -LiteralPath $rk).Version -eq '1.0.2' -and (Test-Path -LiteralPath $portable) -and
         !(Test-Path -LiteralPath $alt) -and (Get-SonnyHash $selection) -eq $state -and [IO.File]::ReadAllText($keep) -eq 'fixture only') 'major upgrade retained data, changed shortcut choice'
     $relocated=Join-Path $root 'updated player'
     $updated=Join-Path $relocated 'Sonny wave.exe'
     Invoke-SonnyTestMsi 'move' '1.0.3' '/i' @(('INSTALLFOLDER="'+$relocated+'"'))
+    Require-SonnyTest ([IO.File]::ReadAllText($logonState) -ceq ('"'+$updated+'" --startup')) 'upgrade redirects the owned logon command'
     Require-SonnyTest (!(Test-Path -LiteralPath $portable) -and (Test-Path -LiteralPath $updated) -and
         !(Test-Path -LiteralPath $alt) -and (Get-SonnyHash $selection) -eq $state) 'move on upgrade retired prior custom path and retained opt-out'
     Invoke-SonnyTestMsi 'downgrade' '1.0.1' '/i' -Fail
     Invoke-SonnyTestMsi 'remove' '1.0.3' '/x' @('WAVEERASE=confirmed')
+    Require-SonnyTest ([IO.File]::ReadAllText($logonState) -ceq '') 'uninstall removes only the owned command'
     Require-SonnyTest (!(Test-Path -LiteralPath $updated) -and [IO.File]::ReadAllText($keep) -eq 'fixture only' -and
         (Get-SonnyHash $selection) -eq $state -and [IO.File]::ReadAllText($lnk) -eq 'unrelated') 'silent removal retained personal data and unowned items'
+    [IO.File]::WriteAllText($logonState,'unrelated')
     Invoke-SonnyTestMsi 'default-install' '1.0.1' '/i' @('DESKTOPSHORTCUT=0')
     Require-SonnyTest ((Test-Path -LiteralPath (Join-Path $normal 'Sonny wave.exe')) -and !(Test-Path -LiteralPath $alt)) 'default install without desktop shortcut'
     Invoke-SonnyTestMsi 'default-remove' '1.0.1' '/x'
+    Require-SonnyTest ([IO.File]::ReadAllText($logonState) -ceq 'unrelated') 'a different logon command survives install and removal'
     Require-SonnyTest (!(Test-Path -LiteralPath $rk) -and [IO.File]::ReadAllText($keep) -eq 'fixture only') 'clean MSI deregistration'
 } finally {
     try {
